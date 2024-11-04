@@ -7,6 +7,7 @@ use App\Http\Controllers\AttributeController;
 use App\Http\Controllers\BlogCategoryController;
 use App\Http\Controllers\BlogController;
 use App\Http\Controllers\BrandController;
+use App\Http\Controllers\PrincipleController;
 use App\Http\Controllers\BusinessSettingsController;
 use App\Http\Controllers\CarrierController;
 use App\Http\Controllers\CategoryController;
@@ -67,7 +68,7 @@ Route::controller(UpdateController::class)->group(function () {
     Route::get('/update/step2', 'step2')->name('update.step2');
 });
 
-Route::get('/admin', [AdminController::class, 'admin_dashboard'])->name('admin.dashboard')->middleware(['auth', 'admin']);
+Route::get('/newadmin', [AdminController::class, 'admin_dashboard'])->name('admin.dashboard')->middleware(['auth', 'admin']);
 Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'admin']], function() {
 
     // category
@@ -85,6 +86,12 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'admin']], function(
     Route::controller(BrandController::class)->group(function () {
         Route::get('/brands/edit/{id}', 'edit')->name('brands.edit');
         Route::get('/brands/destroy/{id}', 'destroy')->name('brands.destroy');
+    });
+    
+    Route::resource('principles', PrincipleController::class);
+    Route::controller(PrincipleController::class)->group(function () {
+        Route::get('/principle/edit/{id}', 'edit')->name('principles.edit');
+        Route::get('/principle/destroy/{id}', 'destroy')->name('principles.destroy');
     });
 
     // Products
@@ -292,8 +299,12 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'admin']], function(
 
     // Staff
     Route::resource('staffs', StaffController::class);
-    Route::get('/staffs/destroy/{id}', [StaffController::class, 'destroy'])->name('staffs.destroy');
-
+    Route::controller(StaffController::class)->group(function (){
+        Route::get('/staffs/destroy/{id}', 'bulk_import_users')->name('staffs.destroy');
+        // Route::get('/staffs/destroy/{id}','destroy')->name('staffs.destroy');
+        Route::get('/staffs/bulk-import-users/','bulk_import_users')->name('staffs.bulk_import_users');
+    });
+    
     // Flash Deal
     Route::resource('flash_deals', FlashDealController::class);
     Route::controller(FlashDealController::class)->group(function () {

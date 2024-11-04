@@ -33,6 +33,7 @@
         "maatwebsite/excel": "^3.1",
         "mehedi-iitdu/core-component-repository": "2.0",
         "mercadopago/dx-php": "^2.4",
+        "mews/captcha": "*",
         "myfatoorah/laravel-package": "^2.0",
         "niklasravnsborg/laravel-pdf": "^4.0",
         "osenco/mpesa": "^1.20",

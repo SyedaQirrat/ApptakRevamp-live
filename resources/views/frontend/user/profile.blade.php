@@ -27,7 +27,7 @@
         </div>
       </div>
     </div>
-    <form action="{{ secure_url('/user/update-profile') }}" method="POST" enctype="multipart/form-data">
+    <form action="{{ route('user.profile.update') }}" method="POST" enctype="multipart/form-data">
         @csrf
         <!-- Basic Info-->
         <div class="card">
@@ -42,13 +42,6 @@
                     </div>
                 </div>
 
-                <div class="form-group row">
-                    <label class="col-md-2 col-form-label">{{ translate('Your Phone') }}</label>
-                    <div class="col-md-10">
-                        <input type="tel" class="form-control" placeholder="{{ translate('Your Phone')}}" name="phone" value="{{ Auth::user()->phone }}" pattern="^\+923[0-9]{9}$" >
-                        <p style="font-size:14px"><small>Follow Pattern: +923211234567</small>
-                    </div>
-                </div>
                 <div class="form-group row">
                     <label class="col-md-2 col-form-label">{{ translate('Photo') }}</label>
                     <div class="col-md-10">
@@ -187,12 +180,12 @@
                       <div class="input-group mb-3">
                         <input type="email" class="form-control" placeholder="{{ translate('Your Email')}}" name="email" value="{{ Auth::user()->email }}" />
                         <div class="input-group-append">
-                           <!-- <button type="button" class="btn btn-outline-secondary new-email-verification">
+                            <!-- <button type="button" class="btn btn-outline-secondary new-email-verification">
                                <span class="d-none loading">
                                    <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>{{ translate('Sending Email...') }}
                                </span>
                                <span class="default">{{ translate('Verify') }}</span>
-                           </button> -->
+                            </button> -->
                         </div>
                       </div>
                       <div class="form-group mb-0 text-right">
@@ -201,6 +194,31 @@
                   </div>
               </div>
           </div>
+        </div>
+    </form>
+    
+    <!-- Change Phone -->
+    <form action="{{ route('user.change.phone') }}" method="POST">
+        @csrf
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0 h6 font-weight-bold">{{ translate('Change your phone')}}</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-2">
+                        <label>{{ translate('Your Phone') }}</label>
+                    </div>
+                    <div class="col-md-10">
+                        <div class="col-md-10">
+                            <input type="tel" class="form-control" placeholder="{{ translate('Your Phone')}}" name="phone" value="{{ Auth::user()->phone }}" pattern="^\+923[0-9]{9}$" >
+                        </div>
+                        <div class="form-group mb-0 text-right">
+                            <button type="submit" class="btn btn-primary">{{translate('Update Phone')}}</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
     </form>
 

@@ -488,52 +488,53 @@
                                                         </label>
                                                     </div>
 
-                                                    @php 
-                                                        $show_bank_payment_methods = true;
+                                                    {{--
+                                                        @php 
+                                                            $show_bank_payment_methods = true;
                                                         @endphp
-                                                    @foreach ($carts as $key => $cartItem)
-                                                        @php
-                                                            $product = \App\Models\Product::find($cartItem['product_id']);
-
-
-                                                            if($show_bank_payment_methods == true){
-                                                                if(isset($product->user->shop->mnp_shipper) && $product->user->shop->mnp_shipper == 1){
-                                                                $show_bank_payment_methods = false;
+                                                        @foreach ($carts as $key => $cartItem)
+                                                            @php
+                                                                $product = \App\Models\Product::find($cartItem['product_id']);
+                                                                if($show_bank_payment_methods == true){
+                                                                    if(isset($product->user->shop->mnp_shipper) && $product->user->shop->mnp_shipper == 1){
+                                                                        $show_bank_payment_methods = false;
+                                                                    }
                                                                 }
-                                                            }
-                                                           
-                                                        @endphp
-                                                    @endforeach  
-                                                    @if(isset($show_bank_payment_methods) && $show_bank_payment_methods == true)
-                                                    <div class="col-6 col-md-4 bank_charges">
-                                                        <label class="aiz-megabox d-block mb-3">
-                                                            <input value="bank_transfer" class="online_payment"
-                                                                type="radio" name="payment_option" >
-                                                            <span class="d-block aiz-megabox-elem p-3">
-                                                                <img src="{{ static_asset('assets/img/cards/master.png') }}"
-                                                                    class="img-fluid mb-2" style="margin-bottom: 0.7rem !important">
-                                                                <span class="d-block text-center">
-                                                                    <span
-                                                                        class="d-block fw-600 fs-15">{{ translate('Pay By Card') }}</span>
-                                                                </span>
-                                                            </span>
-                                                        </label>
-                                                    </div>
-                                                    <div class="col-6 col-md-4 bank_charges">
-                                                        <label class="aiz-megabox d-block mb-3">
-                                                            <input value="bank_transfer" class="online_payment"
-                                                                type="radio" name="payment_option">
-                                                            <span class="d-block aiz-megabox-elem p-3">
-                                                                <img src="{{ static_asset('assets/img/cards/download.png') }}"
-                                                                    class="img-fluid mb-2">
-                                                                <span class="d-block text-center">
-                                                                    <span
-                                                                        class="d-block fw-600 fs-15">{{ translate('HBL') }}</span>
-                                                                </span>
-                                                            </span>
-                                                        </label>
-                                                    </div>
-                                                    @endif
+                                                            
+                                                            @endphp
+                                                        @endforeach  
+                                                        @if(isset($show_bank_payment_methods) && $show_bank_payment_methods == true)
+                                                            <div class="col-6 col-md-4 bank_charges">
+                                                                <label class="aiz-megabox d-block mb-3">
+                                                                    <input value="bank_transfer" class="online_payment"
+                                                                        type="radio" name="payment_option" >
+                                                                    <span class="d-block aiz-megabox-elem p-3">
+                                                                        <img src="{{ static_asset('assets/img/cards/master.png') }}"
+                                                                            class="img-fluid mb-2" style="margin-bottom: 0.7rem !important">
+                                                                        <span class="d-block text-center">
+                                                                            <span
+                                                                                class="d-block fw-600 fs-15">{{ translate('Pay By Card') }}</span>
+                                                                        </span>
+                                                                    </span>
+                                                                </label>
+                                                            </div>
+                                                            <div class="col-6 col-md-4 bank_charges">
+                                                                <label class="aiz-megabox d-block mb-3">
+                                                                    <input value="bank_transfer" class="online_payment"
+                                                                        type="radio" name="payment_option">
+                                                                    <span class="d-block aiz-megabox-elem p-3">
+                                                                        <img src="{{ static_asset('assets/img/cards/download.png') }}"
+                                                                            class="img-fluid mb-2">
+                                                                        <span class="d-block text-center">
+                                                                            <span
+                                                                                class="d-block fw-600 fs-15">{{ translate('HBL') }}</span>
+                                                                        </span>
+                                                                    </span>
+                                                                </label>
+                                                            </div>
+                                                        @endif
+                                                    --}}
+                                                    
                                                 @endif
                                             @endif
                                             @if (Auth::check())

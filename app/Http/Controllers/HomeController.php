@@ -15,6 +15,7 @@ use App\Models\Brand;
 use App\Models\Order;
 use App\Models\Coupon;
 use App\Models\Product;
+use App\Models\Division;
 use App\Models\Category;
 use App\Models\FlashDeal;
 use App\Models\PickupPoint;
@@ -28,6 +29,9 @@ use Illuminate\Support\Facades\View;
 use Illuminate\Support\Facades\Response;
 use Illuminate\Auth\Events\PasswordReset;
 use App\Mail\SecondEmailVerifyMailManager;
+use App\Mail\EmailManager;
+use App\Utility\NotificationUtility;
+use Notification;
 
 class HomeController extends Controller
 {
@@ -38,21 +42,19 @@ class HomeController extends Controller
      */
     public function index()
     {
-        $featured_categories = Cache::rememberForever('featured_categories', function () {
-            return Category::where('featured', 1)->get();
-        });
         $todays_deal_products = Cache::rememberForever('todays_deal_products', function () {
             return filter_products(Product::where('published', 1)->where('todays_deal', '1'))->get();
         });
-        // $newest_products = Cache::remember('newest_products', 3600, function () {
-        //     return filter_products(Product::latest())->limit(12)->get();
-        // });
+        $newest_products = Cache::remember('newest_products', 3600, function () {
+            return filter_products(Product::latest()->where('thumbnail_img','!=',null)->inRandomOrder())->limit(12)->get();
+        });
+        $featured_categories = Cache::rememberForever('featured_categories', function () {
+            return Category::where('featured', 1)->get();
+        });
+        
+        $parent_Categories = Division::get();
 
-        $newest_products = Product::where('thumbnail_img', '!=', null)->limit(12)->get();
-
-        $parent_Categories = ParentCategory::take(4)->get();
-
-        $topcategories = Category::where('top_homepage', 1)->take(10)->get();
+        $topcategories = Category::where('top_homepage', 1)->limit(10)->get();
 
         return view('frontend.index', compact('featured_categories', 'todays_deal_products', 'parent_Categories','newest_products', 'topcategories'));
     }
@@ -63,6 +65,14 @@ class HomeController extends Controller
             return redirect()->route('home');
         }
         return view('frontend.user_login');
+    }
+    
+    public function forgetpassword()
+    {
+        if (Auth::check()) {
+            return redirect()->route('home');
+        }
+        return view('frontend.user_forgot_pass');
     }
 
     public function registration(Request $request)
@@ -81,8 +91,8 @@ class HomeController extends Controller
                 Cookie::queue('referral_code', $request->referral_code, $cookie_minute);
                 $referred_by_user = User::where('referral_code', $request->referral_code)->first();
 
-                $affiliateController = new AffiliateController;
-                $affiliateController->processAffiliateStats($referred_by_user->id, 1, 0, 0, 0);
+                // $affiliateController = new AffiliateController;
+                // $affiliateController->processAffiliateStats($referred_by_user->id, 1, 0, 0, 0);
             } catch (\Exception $e) {
             }
         }
@@ -91,27 +101,40 @@ class HomeController extends Controller
 
     public function cart_login(Request $request)
     {
-        $user = null;
-        if ($request->get('phone') != null) {
-            $user = User::whereIn('user_type', ['customer', 'seller'])->where('phone', "+{$request['country_code']}{$request['phone']}")->first();
-        } elseif ($request->get('email') != null) {
-            $user = User::whereIn('user_type', ['customer', 'seller'])->where('email', $request->email)->first();
-        }
+        try{
+            $user = null;
+            if ($request->get('phone') != null) {
+                $user = User::whereIn('user_type', ['customer', 'seller'])->where('phone', "+{$request['country_code']}{$request['phone']}")->first();
+            } elseif ($request->get('email') != null) {
+                $user = User::whereIn('user_type', ['customer', 'seller'])->where('email', $request->email)->first();
+            }
 
-        if ($user != null) {
-            if (Hash::check($request->password, $user->password)) {
-                if ($request->has('remember')) {
-                    auth()->login($user, true);
+            if ($user != null) {
+                if (Hash::check($request->password, $user->password)) {
+                    if ($request->has('remember')) {
+                        auth()->login($user, true);
+                    } else {
+                        auth()->login($user, false);
+                    }
+                    $temp_user_id = $request->session()->get('temp_user_id');
+                    if($temp_user_id != null){
+                        $carts = Cart::where('temp_user_id', $temp_user_id)->get();
+                        if(count($carts) > 0){
+                            Cart::where('temp_user_id', $temp_user_id)->update(['user_id'=>$user->id]);
+                        }
+                    }
+                
                 } else {
-                    auth()->login($user, false);
+                    flash(translate('Invalid email or password!'))->warning();
                 }
             } else {
                 flash(translate('Invalid email or password!'))->warning();
             }
-        } else {
-            flash(translate('Invalid email or password!'))->warning();
+            return back();
         }
-        return back();
+        catch (\Exception $e){
+            return $e->getMessage();
+        }
     }
 
     /**
@@ -171,7 +194,7 @@ class HomeController extends Controller
         $user->phone = $request->phone;
 
         if ($request->old_password != null && $request->new_password != null && ($request->new_password == $request->confirm_password)) {
-            if(Hash::check($user->password, $request->old_password)){
+            if(Hash::check($request->old_password,$user->password)){
             $user->password = Hash::make($request->new_password);
             }else{
                 flash(translate('Your Current Password Is InCorrect!'))->error();
@@ -225,6 +248,37 @@ class HomeController extends Controller
 
     public function trackOrder(Request $request)
     {
+        // try{
+        //     // Initialize a cURL session
+        //     $curl = curl_init();
+    
+        //     // Set the URL for the cURL request
+        //     $url = "https://43.231.62.110:8888";
+    
+        //     // Set the cURL options
+        //     curl_setopt($curl, CURLOPT_URL, $url);
+        //     curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);  // Return the response as a string
+    
+        //     // Execute the cURL request
+        //     $response = curl_exec($curl);
+    
+        //     // Check for any errors
+        //     if ($response === false) {
+        //         $error = curl_error($curl);
+        //         echo "cURL Error: $error";
+        //     } else {
+        //         // Display the response
+        //         echo "Response: $response";
+        //     }
+    
+        //     // Close the cURL session
+        //     curl_close($curl);
+    
+        //     return 'Process Done';
+        // }
+        // catch (\Exception $e){
+        //     return $e->getMessage();
+        // }
         if ($request->has('order_code')) {
             $order = Order::where('code', $request->order_code)->first();
             if ($order != null) {
@@ -237,8 +291,7 @@ class HomeController extends Controller
     public function product(Request $request, $slug)
     {
         $detailedProduct  = Product::with('reviews', 'brand', 'stocks', 'user', 'user.shop')->where('auction_product', 0)->where('slug', $slug)->where('approved', 1)->first();
-        if($detailedProduct->is_fmcg == 0 || ($detailedProduct->is_fmcg && count($detailedProduct->sellerProducts) > 0)){
-
+        if($detailedProduct != null){
             $product_queries  = ProductQuery::where('product_id', $detailedProduct->id)->where('customer_id', '!=', Auth::id())->latest('id')->paginate(10);
             $total_query      = ProductQuery::where('product_id', $detailedProduct->id)->count();
             // Pagination using Ajax
@@ -258,8 +311,8 @@ class HomeController extends Controller
 
                     $referred_by_user = User::where('referral_code', $request->product_referral_code)->first();
 
-                    $affiliateController = new AffiliateController;
-                    $affiliateController->processAffiliateStats($referred_by_user->id, 1, 0, 0, 0);
+                    // $affiliateController = new AffiliateController;
+                    // $affiliateController->processAffiliateStats($referred_by_user->id, 1, 0, 0, 0);
                 }
                 if ($detailedProduct->digital == 1) {
                     return view('frontend.digital_product_details', compact('detailedProduct', 'product_queries', 'total_query'));
@@ -268,7 +321,38 @@ class HomeController extends Controller
                 }
             }
         }
-        abort(404);
+        // if($detailedProduct->is_fmcg == 0 || ($detailedProduct->is_fmcg && count($detailedProduct->sellerProducts) > 0)){
+    
+        //     $product_queries  = ProductQuery::where('product_id', $detailedProduct->id)->where('customer_id', '!=', Auth::id())->latest('id')->paginate(10);
+        //     $total_query      = ProductQuery::where('product_id', $detailedProduct->id)->count();
+        //     // Pagination using Ajax
+        //     if (request()->ajax()) {
+        //         return Response::json(View::make('frontend.partials.product_query_pagination', array('product_queries' => $product_queries))->render());
+        //     }
+        //     // End of Pagination using Ajax
+        //     if ($detailedProduct != null && $detailedProduct->published) {
+        //         if ($request->has('product_referral_code') && addon_is_activated('affiliate_system')) {
+        //             $affiliate_validation_time = AffiliateConfig::where('type', 'validation_time')->first();
+        //             $cookie_minute = 30 * 24;
+        //             if ($affiliate_validation_time) {
+        //                 $cookie_minute = $affiliate_validation_time->value * 60;
+        //             }
+        //             Cookie::queue('product_referral_code', $request->product_referral_code, $cookie_minute);
+        //             Cookie::queue('referred_product_id', $detailedProduct->id, $cookie_minute);
+
+        //             $referred_by_user = User::where('referral_code', $request->product_referral_code)->first();
+
+        //             // $affiliateController = new AffiliateController;
+        //             // $affiliateController->processAffiliateStats($referred_by_user->id, 1, 0, 0, 0);
+        //         }
+        //         if ($detailedProduct->digital == 1) {
+        //             return view('frontend.digital_product_details', compact('detailedProduct', 'product_queries', 'total_query'));
+        //         } else {
+        //             return view('frontend.product_details', compact('detailedProduct', 'product_queries', 'total_query'));
+        //         }
+        //     }
+        // }
+        // abort(404);
     }
 
     public function shop($slug)
@@ -338,107 +422,119 @@ class HomeController extends Controller
 
     public function variant_price(Request $request)
     {
-        $product = Product::find($request->id);
-        $product_user_id = null;
-        $str = '';
-        $quantity = 0;
-        $tax = 0;
-        $max_limit = 0;
-        
-        
-        if ($request->has('color')) {
-            $str = $request['color'];
-        }
-        if (json_decode($product->choice_options) != null) {
-            foreach (json_decode($product->choice_options) as $key => $choice) {
-                if ($str != null) {
-                    $str .= '-' . str_replace(' ', '', $request['attribute_id_' . $choice->attribute_id]);
+        try{
+            $product = Product::find($request->id);
+            $product_user_id = null;
+            $str = '';
+            $quantity = 0;
+            $tax = 0;
+            $max_limit = 0;
+            
+            
+            if ($request->has('color')) {
+                $str = $request['color'];
+            }
+            if (json_decode($product->choice_options) != null) {
+                foreach (json_decode($product->choice_options) as $key => $choice) {
+                    if ($str != null) {
+                        $str .= '-' . str_replace(' ', '', $request['attribute_id_' . $choice->attribute_id]);
+                    } else {
+                        $str .= str_replace(' ', '', $request['attribute_id_' . $choice->attribute_id]);
+                    }
+                }
+            }
+
+            $product_stock = $product->stocks->where('variant', $str)->first();
+            
+            if(isset($product_stock)){
+                $price = $product_stock->price;
+                $quantity = $product_stock->qty + get_vendor_quantity($product, $str);
+                $max_limit = $product_stock->qty + get_vendor_quantity($product, $str);
+            }
+            else{
+                $price = 0;
+                $quantity = 0;
+                $max_limit = 0;
+            }
+
+
+            if ($product->wholesale_product) {
+                $wholesalePrice = $product_stock->wholesalePrices->where('min_qty', '<=', $request->quantity)->where('max_qty', '>=', $request->quantity)->first();
+                if ($wholesalePrice) {
+                    $price = $wholesalePrice->price;
+                }
+            }
+
+            
+
+            if ($quantity >= 1 && $product->min_qty <= $quantity) {
+                $in_stock = 1;
+            } else {
+                $in_stock = 0;
+            }
+
+            //Product Stock Visibility
+            if ($product->stock_visibility_state == 'text') {
+                if ($quantity >= 1 && $product->min_qty < $quantity) {
+                    $quantity = translate('In Stock');
                 } else {
-                    $str .= str_replace(' ', '', $request['attribute_id_' . $choice->attribute_id]);
+                    $quantity = translate('Out Of Stock');
                 }
             }
-        }
 
-        $product_stock = $product->stocks->where('variant', $str)->first();
-        
+            else {
+                if( $product->is_fmcg && count($product->sellerProducts)>0 ) {
+                    $price = $product->sellerProducts->find($request->seller_product_id)->price;
+                    $product_user_id = $request->seller_product_id;
+                } else {
+                    //discount calculation
+                    // $discount_applicable = false;
 
-        $price = $product_stock->price;
+                    // if( $product->discount_start_date == null ) {
+                    //     $discount_applicable = true;
+                    // } else if( strtotime(date('d-m-Y H:i:s'))>=$product->discount_start_date && strtotime(date('d-m-Y H:i:s'))<=$product->discount_end_date ) {
+                    //     $discount_applicable = true;
+                    // }
 
-
-        if ($product->wholesale_product) {
-            $wholesalePrice = $product_stock->wholesalePrices->where('min_qty', '<=', $request->quantity)->where('max_qty', '>=', $request->quantity)->first();
-            if ($wholesalePrice) {
-                $price = $wholesalePrice->price;
-            }
-        }
-
-        $quantity = $product_stock->qty + get_vendor_quantity($product, $str);
-        $max_limit = $product_stock->qty + get_vendor_quantity($product, $str);
-
-        if ($quantity >= 1 && $product->min_qty <= $quantity) {
-            $in_stock = 1;
-        } else {
-            $in_stock = 0;
-        }
-
-        //Product Stock Visibility
-        if ($product->stock_visibility_state == 'text') {
-            if ($quantity >= 1 && $product->min_qty < $quantity) {
-                $quantity = translate('In Stock');
-            } else {
-                $quantity = translate('Out Of Stock');
-            }
-        }
-
-        else {
-            if( $product->is_fmcg && count($product->sellerProducts)>0 ) {
-                $price = $product->sellerProducts->find($request->seller_product_id)->price;
-                $product_user_id = $request->seller_product_id;
-            } else {
-                //discount calculation
-                // $discount_applicable = false;
-
-                // if( $product->discount_start_date == null ) {
-                //     $discount_applicable = true;
-                // } else if( strtotime(date('d-m-Y H:i:s'))>=$product->discount_start_date && strtotime(date('d-m-Y H:i:s'))<=$product->discount_end_date ) {
-                //     $discount_applicable = true;
-                // }
-
-                // if( $discount_applicable ) {
-                //     if( $product->discount_type == 'percent' ) {
-                //         $price -= ($price * $product->discount) / 100;
-                //     } else if( $product->discount_type == 'amount' ) {
-                //         $price -= $product->discount;
-                //     }
-                // }
-                $oldPrice = $price; 
-                if( $product->discount_type == 'percent' ) {
-                    $price -= ($price * $product->discount) / 100;
-                } else if( $product->discount_type == 'amount' ) {
-                    $price -= $product->discount;
+                    // if( $discount_applicable ) {
+                    //     if( $product->discount_type == 'percent' ) {
+                    //         $price -= ($price * $product->discount) / 100;
+                    //     } else if( $product->discount_type == 'amount' ) {
+                    //         $price -= $product->discount;
+                    //     }
+                    // }
+                    $oldPrice = $price; 
+                    if( $product->discount_type == 'percent' ) {
+                        $price -= ($price * $product->discount) / 100;
+                    } else if( $product->discount_type == 'amount' ) {
+                        $price -= $product->discount;
+                    }
                 }
             }
-        }
 
-        // taxes
-        foreach ( $product->taxes as $product_tax ) {
-            if( $product_tax->tax_type == 'percent' ) {
-                $tax += ($price * $product_tax->tax) / 100;
-            } else if( $product_tax->tax_type == 'amount' ) {
-                $tax += $product_tax->tax;
+            // taxes
+            foreach ( $product->taxes as $product_tax ) {
+                if( $product_tax->tax_type == 'percent' ) {
+                    $tax += ($price * $product_tax->tax) / 100;
+                } else if( $product_tax->tax_type == 'amount' ) {
+                    $tax += $product_tax->tax;
+                }
             }
+            $price += $tax;
+            return array(
+                'price' => single_price($price * $request->quantity),
+                'oldPrice' => single_price($oldPrice * $request->quantity),
+                'quantity' => $quantity,
+                'digital' => $product->digital,
+                'variation' => $str,
+                'max_limit' => $max_limit,
+                'in_stock' => $in_stock,
+                'product_user_id' => $product_user_id
+            );
         }
-        $price += $tax;
-        return array(
-            'price' => single_price($price * $request->quantity),
-            'oldPrice' => single_price($oldPrice * $request->quantity),
-            'quantity' => $quantity,
-            'digital' => $product->digital,
-            'variation' => $str,
-            'max_limit' => $max_limit,
-            'in_stock' => $in_stock,
-            'product_user_id' => $product_user_id
-        );
+        catch (\Exception $e){
+            return ['erorr'=>$e->getMessage(),'trace'=>$e->getTraceAsString()];
+        }
     }
 
     public function sellerpolicy()
@@ -517,13 +613,36 @@ class HomeController extends Controller
     public function update_email(Request $request)
     {
         $email = $request->email;
+        $user = Auth::user();
         if (isUnique($email)) {
-            $this->send_email_change_verification_mail($request, $email);
-            flash(translate('A verification mail has been sent to the mail you provided us with.'))->success();
-            return back();
+            $user->verification_code = rand(100000, 999999);
+            $user->save();
+            NotificationUtility::update_email_verification($user,$email);
+            
+            // $this->send_email_change_verification_mail($request, $email);
+            flash(translate('A verification code has been sent to the mail you provided us with.'))->success();
+            return view('otp_systems.frontend.user_verification')->with(['verify_type'=>'update','new_email'=>$email]);
         }
 
         flash(translate('Email already exists!'))->warning();
+        return back();
+    }
+
+    public function update_phone(Request $request)
+    {
+        $phone = '+'.$request->phone;
+        $user = Auth::user();
+        if (isUniquePhone($phone)) {
+            $user->verification_code = rand(100000, 999999);
+            $user->save();
+            // NotificationUtility::update_email_verification($user);
+            
+            // $this->send_email_change_verification_mail($request, $email);
+            // flash(translate('A verification code has been sent to the mail you provided us with.'))->success();
+            return view('otp_systems.frontend.user_verification')->with(['verify_type'=>'update','new_phone'=>$phone]);
+        }
+
+        flash(translate('Phone No. already exists!'))->warning();
         return back();
     }
 
@@ -644,5 +763,8 @@ class HomeController extends Controller
     {
         $products = filter_products(Product::where('added_by', 'admin'))->with('taxes')->paginate(12)->appends(request()->query());
         return view('frontend.inhouse_products', compact('products'));
+    }
+    public function contactus(Request $request){
+        return a;
     }
 }

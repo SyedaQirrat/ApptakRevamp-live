@@ -54,7 +54,7 @@ class BusinessSettingsController extends Controller
     public function smtp_settings(Request $request)
     {
         // CoreComponentRepository::instantiateShopRepository();
-        CoreComponentRepository::initializeCache();
+        // CoreComponentRepository::initializeCache();
         return view('backend.setup_configurations.smtp_settings');
     }
 

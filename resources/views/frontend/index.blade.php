@@ -58,7 +58,7 @@
             
         }
        
-    </style>
+</style>
     {{-- Categories , Sliders . Today's deal --}}
     <div class="home-banner-area mb-4 pt-3">
         <div class="container">
@@ -70,7 +70,6 @@
                 @php
                     $num_todays_deal = count($todays_deal_products);
                 @endphp
-
                 <div class="@if($num_todays_deal > 0) col-lg-7 @else col-lg-9 @endif">
                     @if (get_setting('home_slider_images') != null)
                         <div class="aiz-carousel dots-inside-bottom mobile-img-auto-height" data-arrows="true" data-dots="true" data-autoplay="false">
@@ -91,8 +90,8 @@
                         </div>
                     @endif
                 </div>
-                @if(isset($featured_categories) && $featured_categories != false && count($featured_categories) > 0)
-                <div class="d-block d-sm-none" style="width: 100%; background-color: #fff; margin: 20px 10px 0 10px; padding-top: 10px;">
+                @if(isset($featured_categories) && $featured_categories != false && count(\App\Models\Category::where('level', 0)->get()) > 0)
+                    <div class="d-block d-sm-none" style="width: 100%; background-color: #fff; margin: 20px 10px 0 10px; padding-top: 10px;">
                     <div class="col-lg-12">
                         <h3 class="h5 fw-700 mb-0">
                             <span class="border-bottom border-primary border-width-2 pb-3 d-inline-block">Categories</span>
@@ -103,22 +102,35 @@
                             data-autoplay="false"
                             data-items="3"
                         >
-                            @foreach($featured_categories as $topcategory)
-                                <div class=" mt-3">
-                                    <a href="{{ url('category/') }}/{{ $topcategory->slug }}"
-                                        class="d-block rounded bg-white p-2 text-reset shadow-sm">
+                            @foreach (\App\Models\Category::where('level', 0)->orderBy('order_level', 'desc')->get()->take(9) as $key => $category)
+                                <div class="mt-3">
+                                    {{--
+                                        <a href="{{ url('category/') }}/{{ $topcategory->slug }}"
+                                            class="d-block rounded bg-white p-2 text-reset shadow-sm">
                                         <img src="{{ uploaded_asset($topcategory->banner) }}"
                                             data-src="{{ uploaded_asset($topcategory->banner) }}" alt="Grocery"
-                                            class="img-fit lazyloaded" height="78"
+                                            class="img-fit" height="78"
                                             onerror="this.onerror=null;this.src='{{ static_asset('assets/img/placeholder-rect.jpg') }}';">
-                                        <div class="text-truncate fs-12 fw-600 mt-2 opacity-70">{{ $topcategory->name }}</div>
+                                            <div class="text-truncate fs-12 fw-600 mt-2 opacity-70">{{ $topcategory->name }}</div>
+                                        </a>
+                                    --}}
+                                    <a href="{{ route('products.category', $category->slug) }}" class="d-block rounded bg-white p-2 text-reset shadow-sm">
+                                        <img
+                                            class="cat-image lazyload mr-2 opacity-60"
+                                            src="{{ static_asset('assets/img/placeholder.jpg') }}"
+                                            data-src="{{ uploaded_asset($category->icon) }}"
+                                            alt="{{ $category->getTranslation('name') }}"
+                                            class="img-fit" height="78"
+                                            onerror="this.onerror=null;this.src='{{ static_asset('assets/img/placeholder.jpg') }}';"
+                                        >
+                                        <div class="text-truncate fs-12 fw-600 mt-2 opacity-70">{{ $category->getTranslation('name') }}</div>
                                     </a>
                                 </div>
                             @endforeach
                         </div>
                     </div>
-                </div>
-                <div class="d-none d-sm-block d-md-none" style="width: 100%; background-color: #fff; margin: 20px 10px 0 10px; padding-top: 10px;">
+                    </div>
+                    <div class="d-none d-sm-block d-md-none" style="width: 100%; background-color: #fff; margin: 20px 10px 0 10px; padding-top: 10px;">
                     <div class="col-lg-12">
                         <h3 class="h5 fw-700 mb-0">
                             <span class="border-bottom border-primary border-width-2 pb-3 d-inline-block">Categories</span>
@@ -135,7 +147,7 @@
                                         class="d-block rounded bg-white p-2 text-reset shadow-sm">
                                         <img src="{{ uploaded_asset($topcategory->banner) }}"
                                             data-src="{{ uploaded_asset($topcategory->banner) }}" alt="Grocery"
-                                            class="img-fit lazyloaded" height="78"
+                                            class="img-fit" height="78"
                                             onerror="this.onerror=null;this.src='{{ static_asset('assets/img/placeholder-rect.jpg') }}';">
                                         <div class="text-truncate fs-12 fw-600 mt-2 opacity-70">{{ $topcategory->name }}</div>
                                     </a>
@@ -143,8 +155,8 @@
                             @endforeach
                         </div>
                     </div>
-                </div>
-                <div class="d-none sdsds d-md-block" style="width: 100%; background-color: #fff; margin: 20px 10px 0 10px; padding-top: 10px;">
+                    </div>
+                    {{-- <div class="d-none sdsds d-md-block" style="width: 100%; background-color: #fff; margin: 20px 10px 0 10px; padding-top: 10px;">
                     <div class="col-lg-12">
                         <h3 class="h5 fw-700 mb-0">
                             <span class="border-bottom border-primary border-width-2 pb-3 d-inline-block">Categories</span>
@@ -161,7 +173,7 @@
                                         class="d-block rounded bg-white p-2 text-reset shadow-sm">
                                         <img src="{{ uploaded_asset($topcategory->banner) }}"
                                             data-src="{{ uploaded_asset($topcategory->banner) }}" alt="Grocery"
-                                            class="img-fit lazyloaded" height="78"
+                                            class="img-fit" height="78"
                                             onerror="this.onerror=null;this.src='{{ static_asset('assets/img/placeholder-rect.jpg') }}';">
                                         <div class="text-truncate fs-12 fw-600 mt-2 opacity-70">{{ $topcategory->name }}</div>
                                     </a>
@@ -169,56 +181,53 @@
                             @endforeach
                         </div>
                     </div>
-                </div>
-            @endif
-
-
+                        </div> --}}
+                @endif
                 @if($num_todays_deal > 0)
-                <div class="col-lg-2 order-3 mt-3 mt-lg-0">
-                    <div class="bg-white rounded shadow-sm">
-                        <div class="bg-soft-primary rounded-top p-3 d-flex align-items-center justify-content-center">
-                            <span class="fw-600 fs-16 mr-2 text-truncate">
-                                {{ translate('Todays Deal') }}
-                            </span>
-                            <span class="badge badge-primary badge-inline">{{ translate('Hot') }}</span>
-                        </div>
-                        <div class="c-scrollbar-light overflow-auto h-lg-400px p-2 bg-primary rounded-bottom">
-                            <div class="gutters-5 lg-no-gutters row row-cols-2 row-cols-lg-1">
-                            @foreach ($todays_deal_products as $key => $product)
-                                @if ($product != null)
-                                <div class="col mb-2">
-                                    <a href="{{ route('product', $product->slug) }}" class="d-block p-2 text-reset bg-white h-100 rounded">
-                                        <div class="row gutters-5 align-items-center">
-                                            <div class="col-xxl">
-                                                <div class="img">
-                                                    <img
-                                                        class="lazyload img-fit h-140px h-lg-80px"
-                                                        src="{{ static_asset('assets/img/placeholder.jpg') }}"
-                                                        data-src="{{ uploaded_asset($product->thumbnail_img) }}"
-                                                        alt="{{ $product->getTranslation('name') }}"
-                                                        onerror="this.onerror=null;this.src='{{ static_asset('assets/img/placeholder.jpg') }}';"
-                                                    >
+                    <div class="col-lg-2 order-3 mt-3 mt-lg-0">
+                        <div class="bg-white d-flex flex-column rounded shadow-sm h-100">
+                            <div class="bg-soft-primary rounded-top p-3 d-flex align-items-center justify-content-center">
+                                <span class="fw-600 fs-16 mr-2 text-truncate">
+                                    {{ translate('Todays Deal') }}
+                                </span>
+                                <span class="badge badge-primary badge-inline">{{ translate('Hot') }}</span>
+                            </div>
+                            <div class="c-scrollbar-light flex-grow-1 overflow-auto p-2 bg-primary rounded-bottom">
+                                <div class="gutters-5 lg-no-gutters row row-cols-2 row-cols-lg-1">
+                                @foreach ($todays_deal_products as $key => $product)
+                                    @if ($product != null)
+                                    <div class="col mb-2">
+                                        <a href="{{ route('product', $product->slug) }}" class="d-block p-2 text-reset bg-white h-100 rounded">
+                                            <div class="row gutters-5 align-items-center">
+                                                <div class="col-xxl">
+                                                    <div class="img">
+                                                        <img
+                                                            class="lazyload img-fit h-140px h-lg-80px"
+                                                            src="{{ static_asset('assets/img/placeholder.jpg') }}"
+                                                            data-src="{{ uploaded_asset($product->thumbnail_img) }}"
+                                                            alt="{{ $product->getTranslation('name') }}"
+                                                            onerror="this.onerror=null;this.src='{{ static_asset('assets/img/placeholder.jpg') }}';"
+                                                        >
+                                                    </div>
+                                                </div>
+                                                <div class="col-xxl">
+                                                    <div class="fs-16">
+                                                        <span class="d-block text-primary fw-600">{{ home_discounted_base_price($product) }}</span>
+                                                        @if(home_base_price($product) != home_discounted_base_price($product))
+                                                            <del class="d-block opacity-70">{{ home_base_price($product) }}</del>
+                                                        @endif
+                                                    </div>
                                                 </div>
                                             </div>
-                                            <div class="col-xxl">
-                                                <div class="fs-16">
-                                                    <span class="d-block text-primary fw-600">{{ home_discounted_base_price($product) }}</span>
-                                                    @if(home_base_price($product) != home_discounted_base_price($product))
-                                                        <del class="d-block opacity-70">{{ home_base_price($product) }}</del>
-                                                    @endif
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </a>
+                                        </a>
+                                    </div>
+                                    @endif
+                                @endforeach
                                 </div>
-                                @endif
-                            @endforeach
                             </div>
                         </div>
                     </div>
-                </div>
                 @endif
-
             </div>
         </div>
     </div>
@@ -279,22 +288,21 @@
     </section>
     @endif
     @if(isset($parent_Categories) && $parent_Categories != false && $parent_Categories != null)
-    <div  style="margin-bottom: 25px;margin-top: 25px;" class="custom-categories">
-        <div class="row">
+    <div  style="margin-bottom: 25px;margin-top: 25px;" class="custom-categories container">
+        <div class="row g-4">
             @foreach($parent_Categories as $pcategories)
-            <div class="col-lg-3 col-md-6 col-sm-6 col-xs-6" style="cursor: pointer; margin-bottom:15px;">
-                <a href="{{url('parent-category/')}}/{{$pcategories->id}}">
-                    <div class="mytags">
-                        <div class="abc">
-                            <i class="{{$pcategories->icon}}" aria-hidden="true" style="font-size: 32px;"></i>
+                <div class="col-lg col-md-6 col-12" style="cursor: pointer; margin-bottom:15px;">
+                    <a href="{{url('parent-category/')}}/{{$pcategories->name}}">
+                        <div class="d-flex flex-column align-items-center justify-content-center">
+                            <div class="icon-wrapper" style="height:40px; width:40px;">
+                                {!! $pcategories->svg !!}
+                            </div>
+                            <p class="category_name text-center h6" style="display: block; margin: 0; color: #555;">{{$pcategories->name}}</p>
                         </div>
-                        <p class="category_name" style="display: block; margin: 0 auto; margin-top: 10px; color: #555">{{$pcategories->category_name}}</p>
-                    </div>
-                </a>
-            </div>
+                    </a>
+                </div>
             @endforeach
         </div>
-        <!--row-->
     </div>
     @endif
     <div id="section_newest">
@@ -476,7 +484,7 @@
                                                 <div class="col-3 text-center">
                                                     <img
                                                         src="{{ static_asset('assets/img/placeholder.jpg') }}"
-                                                        data-src="{{ uploaded_asset($category->banner) }}"
+                                                        data-src="{{ uploaded_asset($category->icon) }}"
                                                         alt="{{ $category->getTranslation('name') }}"
                                                         class="img-fluid img lazyload h-60px"
                                                         onerror="this.onerror=null;this.src='{{ static_asset('assets/img/placeholder.jpg') }}';"

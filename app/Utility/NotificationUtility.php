@@ -4,6 +4,7 @@ namespace App\Utility;
 
 use App\Mail\InvoiceEmailManager;
 use App\Mail\PlaceOrderEmailManager;
+use App\Mail\EmailManager;
 use App\Models\User;
 use App\Models\SmsTemplate;
 use App\Http\Controllers\OTPVerificationController;
@@ -15,15 +16,49 @@ use App\Models\FirebaseNotification;
 
 class NotificationUtility
 {
+
+    public static function email_verification($user)
+    {
+        //sends email to customer with the invoice pdf attached
+        $array['view'] = 'emails.otp_verification';
+        $array['user'] = $user;
+        $array['subject'] = translate('Verification of Email for your APPTAK Account!');
+        $array['title'] = translate('Hi').' '.$user->name;
+        $array['description'] = ''.translate("The verification code for your account verification is: ").$user->verification_code.'. '.translate("Verify your account with the following code, and then join Apptak and buy anything you need.").'';
+        $array['from'] = env('MAIL_FROM_ADDRESS');
+        try {
+            Mail::to($user->email)->send(new EmailManager($array));
+        } 
+        catch (\Exception $e) {
+            \Log::info($e->getMessage());
+        }
+    }
+    
+    public static function update_email_verification($user,$new_email = null)
+    {
+        //sends email to customer with the invoice pdf attached
+        $array['view'] = 'emails.otp_verification';
+        $array['user'] = $user;
+        $array['subject'] = translate('Verification of New Email for your APPTAK Account!');
+        $array['title'] = translate('Hi').' '.$user->name;
+        $array['description'] = ''.translate("The verification code for your new email verification is: ").$user->verification_code;
+        $array['from'] = env('MAIL_FROM_ADDRESS');
+        try {
+            Mail::to($new_email)->send(new EmailManager($array));
+        } 
+        catch (\Exception $e) {
+            \Log::info($e->getMessage());
+        }
+    }
+
     public static function sendOrderPlacedNotification($order, $request = null)
     {
         //sends email to customer with the invoice pdf attached
-        $array['view'] = 'emails.newinvoice';
+        $array['view'] = 'emails.orderplacement';
         $array['order'] = $order;
-        $array['subject'] = translate('A new order has been placed') . ' - ' . implode(" | ",$order->orders->pluck('code')->toArray());
+        $array['subject'] = translate('Thank you for your purchase from APPTAK! (Order Confirmation)');
         $array['from'] = env('MAIL_FROM_ADDRESS');
-//        try {
-
+        //try {
             Mail::to($order->user->email)->send(new PlaceOrderEmailManager($array));
             $array['view'] = 'emails.invoice';
             foreach($order->orders as $order){
@@ -31,9 +66,10 @@ class NotificationUtility
                 $array['subject'] = translate('A new order has been placed') . ' - ' . $order->code;
                 Mail::to($order->orderDetails->first()->product->user->email)->send(new InvoiceEmailManager($array));
             }
-//        } catch (\Exception $e) {
-//            \Log::info(json_encode($e));
-//        }
+        //} 
+        //catch (\Exception $e) {
+        //  \Log::info(json_encode($e));
+        //}
 
         if (addon_is_activated('otp_system') && SmsTemplate::where('identifier', 'order_placement')->first()->status == 1) {
             try {

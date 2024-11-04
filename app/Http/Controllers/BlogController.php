@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\BlogCategory;
 use App\Models\Blog;
+use App\Models\Principal;
 
 class BlogController extends Controller
 {
@@ -169,8 +170,16 @@ class BlogController extends Controller
         return view("frontend.blog.listing", compact('blogs'));
     }
     
-    public function blog_details($slug) {
-        $blog = Blog::where('slug', $slug)->first();
-        return view("frontend.blog.details", compact('blog'));
+    // public function blog_details($slug) {
+    //     $blog = Blog::where('slug', $slug)->first();
+    //     return view("frontend.blog.details", compact('blog'));
+    // }
+
+    public function blog_details(Request $request, $slug) {
+        $principal = Principal::where('slug', 'LIKE', '%'.$slug.'%')->first();
+        if ($principal != null) {
+            return app('App\Http\Controllers\SearchController')->index($request,null,$principal->id,false,null,true);
+        }
+        abort(404);
     }
 }

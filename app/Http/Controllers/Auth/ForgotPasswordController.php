@@ -8,7 +8,7 @@ use Illuminate\Foundation\Auth\SendsPasswordResetEmails;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Auth\Events\PasswordReset;
 use App\Models\User;
-use App\Mail\SecondEmailVerifyMailManager;
+use App\Mail\EmailManager;
 use App\Utility\SmsUtility;
 use Mail;
 
@@ -45,21 +45,28 @@ class ForgotPasswordController extends Controller
      */
     public function sendResetLinkEmail(Request $request)
     {
-        $phone = "+{$request['country_code']}{$request['phone']}";
         if (filter_var($request->email, FILTER_VALIDATE_EMAIL)) {
             $user = User::where('email', $request->email)->first();
             if ($user != null) {
                 $user->verification_code = rand(100000,999999);
                 $user->save();
 
-                $array['view'] = 'emails.verification';
+                $array['view'] = 'emails.otp_verification';
+                $array['user'] = $user;
+                $array['subject'] = translate('Verification of Email for your APPTAK Account!');
+                $array['title'] = translate('Hi').' '.$user->name;
+                $array['description'] = ''.translate("The verification code for your account verification is: ").$user->verification_code.'. '.translate("Verify your account with the following code, and then you can update your password.").'';
                 $array['from'] = env('MAIL_FROM_ADDRESS');
-                $array['subject'] = translate('Password Reset');
-                $array['content'] = translate('Verification Code is  '). $user->verification_code;
+                
+                try {
+                    Mail::to($user->email)->send(new EmailManager($array));
+                } 
+                catch (\Exception $e) {
+                    \Log::info($e->getMessage());
+                }
 
-                Mail::to($user->email)->queue(new SecondEmailVerifyMailManager($array));
-
-                return view('auth.passwords.reset');
+                return view('otp_systems.frontend.auth.passwords.reset_with_phone')->with(['type'=>'email','email'=>$request->email]);
+                // return view('auth.passwords.reset');
             }
             else {
                 flash(translate('No account exists with this email'))->error();
@@ -67,12 +74,13 @@ class ForgotPasswordController extends Controller
             }
         }
         else{
+            $phone = "+{$request['country_code']}{$request['phone']}";
             $user = User::where('phone', $phone)->first();
             if ($user != null) {
                 $user->verification_code = rand(100000,999999);
                 $user->save();
                 SmsUtility::password_reset($user);
-                return view('otp_systems.frontend.auth.passwords.reset_with_phone');
+                // return view('otp_systems.frontend.auth.passwords.reset_with_phone')->with(['type'=>'phone','phone'=>$request['phone'],'country_code'=>$request['country_code']]);
             }
             else {
                 flash(translate('No account exists with this phone number'))->error();
@@ -80,4 +88,5 @@ class ForgotPasswordController extends Controller
             }
         }
     }
+
 }

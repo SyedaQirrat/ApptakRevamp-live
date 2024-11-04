@@ -64,8 +64,8 @@
                                      data-fade='true' data-auto-height='true'>
                                     @foreach ($photos as $key => $photo)
                                         <div class="carousel-box img-zoom rounded">
-                                            <img class="img-fluid lazyload"
-                                                 src="{{ static_asset('assets/img/placeholder.jpg') }}"
+                                            <img class="img-fluid"
+                                                 src="{{ uploaded_asset(str_replace(']','',str_replace('[','',$photo))) }}"
                                                  data-src="{{ uploaded_asset(str_replace(']','',str_replace('[','',$photo))) }}"
                                                  onerror="this.onerror=null;this.src='{{ static_asset('assets/img/placeholder.jpg') }}';" >
                                         </div>
@@ -73,8 +73,8 @@
                                     @foreach ($detailedProduct->stocks as $key => $stock)
                                         @if ($stock->image != null)
                                             <div class="carousel-box img-zoom rounded">
-                                                <img class="img-fluid lazyload"
-                                                     src="{{ static_asset('assets/img/placeholder.jpg') }}"
+                                                <img class="img-fluid"
+                                                     src="{{ uploaded_asset($stock->image) }}"
                                                      data-src="{{ uploaded_asset($stock->image) }}"
                                                      onerror="this.onerror=null;this.src='{{ static_asset('assets/img/placeholder.jpg') }}';">
                                             </div>
@@ -88,8 +88,8 @@
                                      data-focus-select='true' data-arrows='true'>
                                     @foreach ($photos as $key => $photo)
                                         <div class="carousel-box c-pointer border p-1 rounded">
-                                            <img class="lazyload mw-100 size-50px mx-auto"
-                                                 src="{{ static_asset('assets/img/placeholder.jpg') }}"
+                                            <img class="mw-100 size-50px mx-auto"
+                                                 src="{{ uploaded_asset(str_replace(']','',str_replace('[','',$photo))) }}"
                                                  data-src="{{ uploaded_asset(str_replace(']','',str_replace('[','',$photo))) }}"
                                                  onerror="this.onerror=null;this.src='{{ static_asset('assets/img/placeholder.jpg') }}';">
                                         </div>
@@ -98,8 +98,8 @@
                                         @if ($stock->image != null)
                                             <div class="carousel-box c-pointer border p-1 rounded"
                                                  data-variation="{{ $stock->variant }}">
-                                                <img class="lazyload mw-100 size-50px mx-auto"
-                                                     src="{{ static_asset('assets/img/placeholder.jpg') }}"
+                                                <img class="mw-100 size-50px mx-auto"
+                                                     src="{{ uploaded_asset($stock->image) }}"
                                                      data-src="{{ uploaded_asset($stock->image) }}"
                                                      onerror="this.onerror=null;this.src='{{ static_asset('assets/img/placeholder.jpg') }}';">
                                             </div>
@@ -277,14 +277,51 @@
                             @endif
 
                             <hr>
+                            
+                            <div class="row">
+                                <div class="col-sm-2">
+                                    <div class="opacity-50 my-2">{{ translate('Manufacturer') }}:</div>
+                                </div>
+                                <div class="col-sm-10">
+                                    @php
+                                        $manufacturer = \App\Models\Principal::where('id', $detailedProduct->principle_id)->first();
+                                    @endphp
+                                    <div class="text-dark my-2">{{ $manufacturer != null ? $manufacturer->name : '-----' }}</div>
+                                </div>
+                            </div>
 
+                            <hr>
+
+                            <div class="row">
+                                <div class="col-sm-2">
+                                    <div class="opacity-50 my-2">{{ translate('Delivery') }}:</div>
+                                </div>
+                                <div class="col-sm-10">
+                                    @php
+                                        $cities = [];
+                                        if($detailedProduct->delivery != null && $detailedProduct->delivery != '1122'){
+                                            $cityIds = explode(',', $detailedProduct->delivery); // Corrected to 'explode'
+                                            $cities = \App\Models\City::whereIn('id', $cityIds)->pluck('name')->toArray(); // Corrected assignment to $cities
+                                        }
+                                    @endphp
+
+                                    @if(empty($cities))
+                                        <div class="text-success my-2">{{ translate('Nationwide') }}</div>
+                                    @else
+                                        <div class="text-danger my-2">{{ implode(', ', $cities) }}</div>
+                                    @endif
+                                </div>
+                            </div>
+
+                            <hr>
+                            
                             <form id="option-choice-form" class="option-choice-form">
                                 @csrf
                                 <input type="hidden" name="id" value="{{ $detailedProduct->id }}">
 
                                 @if ($detailedProduct->choice_options != null)
                                     @foreach (json_decode($detailedProduct->choice_options) as $key => $choice)
-                                        <div class="row no-gutters">
+                                        <div class="row">
                                             <div class="col-sm-2">
                                                 <div class="opacity-50 my-2">
                                                     {{ \App\Models\Attribute::find($choice->attribute_id)->getTranslation('name') }}
@@ -312,7 +349,7 @@
                                 @endif
 
                                 @if (count(json_decode($detailedProduct->colors)) > 0)
-                                    <div class="row no-gutters">
+                                    <div class="row">
                                         <div class="col-sm-2">
                                             <div class="opacity-50 my-2">{{ translate('Color') }}:</div>
                                         </div>
@@ -339,7 +376,7 @@
                                 @endif
 
                                 <!-- Quantity + Add to cart -->
-                                <div class="row no-gutters">
+                                <div class="row">
                                     <div class="col-sm-2">
                                         <div class="opacity-50 my-2">{{ translate('Quantity') }}:</div>
                                     </div>
@@ -382,7 +419,7 @@
 
                                 <hr>
 
-                                <div class="row no-gutters pb-3 d-none" id="chosen_price_div">
+                                <div class="row pb-3 d-none" id="chosen_price_div">
                                     <div class="col-sm-2">
                                         <div class="opacity-50 my-2">{{ translate('Total Price') }}:</div>
                                     </div>
@@ -454,7 +491,7 @@
                                 $refund_sticker = get_setting('refund_sticker');
                             @endphp
                             @if (addon_is_activated('refund_request'))
-                                <div class="row no-gutters mt-3">
+                                <div class="row mt-3">
                                     <div class="col-2">
                                         <div class="opacity-50 mt-2">{{ translate('Refund') }}:</div>
                                     </div>
@@ -472,7 +509,7 @@
                                     </div>
                                 </div>
                             @endif
-                            <div class="row no-gutters mt-4">
+                            <div class="row  mt-4">
                                 <div class="col-sm-2">
                                     <div class="opacity-50 my-2">{{ translate('Share') }}:</div>
                                 </div>
@@ -491,90 +528,92 @@
         <div class="container">
             <div class="row gutters-10">
                 <div class="col-xl-3 order-1 order-xl-0">
-                    @if ($detailedProduct->added_by == 'seller' && $detailedProduct->user->shop != null)
-                        <div class="bg-white shadow-sm mb-3">
-                            <div class="position-relative p-3 text-left">
-                                @if ($detailedProduct->user->shop->verification_status)
-                                    <div class="absolute-top-right p-2 bg-white z-1">
-                                        <svg version="1.1" xmlns="http://www.w3.org/2000/svg"
-                                             xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve"
-                                             viewBox="0 0 287.5 442.2" width="22" height="34">
-                                            <polygon style="fill:#F8B517;"
-                                                     points="223.4,442.2 143.8,376.7 64.1,442.2 64.1,215.3 223.4,215.3 "/>
-                                            <circle style="fill:#FBD303;" cx="143.8" cy="143.8"
-                                                    r="143.8"/>
-                                            <circle style="fill:#F8B517;" cx="143.8" cy="143.8"
-                                                    r="93.6"/>
-                                            <polygon style="fill:#FCFCFD;"
-                                                     points="143.8,55.9 163.4,116.6 227.5,116.6 175.6,154.3 195.6,215.3 143.8,177.7 91.9,215.3 111.9,154.3
-                                            60,116.6 124.1,116.6 "/>
-                                        </svg>
-                                    </div>
-                                @endif
-                                @if(isset($detailedProduct->user->shop->slug))
-                                <div class="opacity-50 fs-12 border-bottom">{{ translate('Sold by') }}</div>
-                                <a href="{{ route('shop.visit', $detailedProduct->user->shop->slug) }}"
-                                   class="text-reset d-block fw-600">
-                                    {{ $detailedProduct->user->shop->name }}
-                                    @if ($detailedProduct->user->shop->verification_status == 1)
-                                        <span class="ml-2"><i class="fa fa-check-circle"
-                                                              style="color:green"></i></span>
-                                    @else
-                                        <span class="ml-2"><i class="fa fa-times-circle" style="color:red"></i></span>
+                    @if($detailedProduct->user != null)
+                        @if ($detailedProduct->added_by == 'seller' && $detailedProduct->user->shop != null)
+                            <div class="bg-white shadow-sm mb-3">
+                                <div class="position-relative p-3 text-left">
+                                    @if ($detailedProduct->user->shop->verification_status)
+                                        <div class="absolute-top-right p-2 bg-white z-1">
+                                            <svg version="1.1" xmlns="http://www.w3.org/2000/svg"
+                                                xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve"
+                                                viewBox="0 0 287.5 442.2" width="22" height="34">
+                                                <polygon style="fill:#F8B517;"
+                                                        points="223.4,442.2 143.8,376.7 64.1,442.2 64.1,215.3 223.4,215.3 "/>
+                                                <circle style="fill:#FBD303;" cx="143.8" cy="143.8"
+                                                        r="143.8"/>
+                                                <circle style="fill:#F8B517;" cx="143.8" cy="143.8"
+                                                        r="93.6"/>
+                                                <polygon style="fill:#FCFCFD;"
+                                                        points="143.8,55.9 163.4,116.6 227.5,116.6 175.6,154.3 195.6,215.3 143.8,177.7 91.9,215.3 111.9,154.3
+                                                60,116.6 124.1,116.6 "/>
+                                            </svg>
+                                        </div>
                                     @endif
-                                </a>
-                                @endif
-                                <div class="location opacity-70">{{ $detailedProduct->user->shop->address }}</div>
-                                <div class="text-center border rounded p-2 mt-3">
-                                    <div class="rating">
-                                        @if ($total > 0)
-                                            {{ renderStarRating($detailedProduct->user->shop->rating) }}
-                                        @else
-                                            {{ renderStarRating(0) }}
+                                    @if(isset($detailedProduct->user->shop->slug))
+                                        <div class="opacity-50 fs-12 border-bottom">{{ translate('Sold by') }}</div>
+                                        <a href="{{ route('shop.visit', $detailedProduct->user->shop->slug) }}"
+                                        class="text-reset d-block fw-600">
+                                            {{ $detailedProduct->user->shop->name }}
+                                            @if ($detailedProduct->user->shop->verification_status == 1)
+                                                <span class="ml-2"><i class="fa fa-check-circle"
+                                                                    style="color:green"></i></span>
+                                            @else
+                                                <span class="ml-2"><i class="fa fa-times-circle" style="color:red"></i></span>
+                                            @endif
+                                        </a>
+                                    @endif
+                                    <div class="location opacity-70">{{ $detailedProduct->user->shop->address }}</div>
+                                    <div class="text-center border rounded p-2 mt-3">
+                                        <div class="rating">
+                                            @if ($total > 0)
+                                                {{ renderStarRating($detailedProduct->user->shop->rating) }}
+                                            @else
+                                                {{ renderStarRating(0) }}
+                                            @endif
+                                        </div>
+                                        <div class="opacity-60 fs-12">({{ $total }}
+                                            {{ translate('customer reviews') }})
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row no-gutters align-items-center border-top">
+                                    <div class="col">
+                                        @if(isset($detailedProduct->user->shop->slug))
+                                        <a href="{{ route('shop.visit', $detailedProduct->user->shop->slug) }}"
+                                        class="d-block btn btn-soft-primary rounded-0">{{ translate('Visit Store') }}</a>
                                         @endif
                                     </div>
-                                    <div class="opacity-60 fs-12">({{ $total }}
-                                        {{ translate('customer reviews') }})
+                                    <div class="col">
+                                        <ul class="social list-inline mb-0">
+                                            <li class="list-inline-item mr-0">
+                                                <a href="{{ $detailedProduct->user->shop->facebook }}" class="facebook"
+                                                target="_blank">
+                                                    <i class="lab la-facebook-f opacity-60"></i>
+                                                </a>
+                                            </li>
+                                            <li class="list-inline-item mr-0">
+                                                <a href="{{ $detailedProduct->user->shop->google }}" class="google"
+                                                target="_blank">
+                                                    <i class="lab la-google opacity-60"></i>
+                                                </a>
+                                            </li>
+                                            <li class="list-inline-item mr-0">
+                                                <a href="{{ $detailedProduct->user->shop->twitter }}" class="twitter"
+                                                target="_blank">
+                                                    <i class="lab la-twitter opacity-60"></i>
+                                                </a>
+                                            </li>
+                                            <li class="list-inline-item">
+                                                <a href="{{ $detailedProduct->user->shop->youtube }}" class="youtube"
+                                                target="_blank">
+                                                    <i class="lab la-youtube opacity-60"></i>
+                                                </a>
+                                            </li>
+                                        </ul>
                                     </div>
                                 </div>
                             </div>
-                            <div class="row no-gutters align-items-center border-top">
-                                <div class="col">
-                                    @if(isset($detailedProduct->user->shop->slug))
-                                    <a href="{{ route('shop.visit', $detailedProduct->user->shop->slug) }}"
-                                       class="d-block btn btn-soft-primary rounded-0">{{ translate('Visit Store') }}</a>
-                                    @endif
-                                </div>
-                                <div class="col">
-                                    <ul class="social list-inline mb-0">
-                                        <li class="list-inline-item mr-0">
-                                            <a href="{{ $detailedProduct->user->shop->facebook }}" class="facebook"
-                                               target="_blank">
-                                                <i class="lab la-facebook-f opacity-60"></i>
-                                            </a>
-                                        </li>
-                                        <li class="list-inline-item mr-0">
-                                            <a href="{{ $detailedProduct->user->shop->google }}" class="google"
-                                               target="_blank">
-                                                <i class="lab la-google opacity-60"></i>
-                                            </a>
-                                        </li>
-                                        <li class="list-inline-item mr-0">
-                                            <a href="{{ $detailedProduct->user->shop->twitter }}" class="twitter"
-                                               target="_blank">
-                                                <i class="lab la-twitter opacity-60"></i>
-                                            </a>
-                                        </li>
-                                        <li class="list-inline-item">
-                                            <a href="{{ $detailedProduct->user->shop->youtube }}" class="youtube"
-                                               target="_blank">
-                                                <i class="lab la-youtube opacity-60"></i>
-                                            </a>
-                                        </li>
-                                    </ul>
-                                </div>
-                            </div>
-                        </div>
+                        @endif
                     @endif
                     <div class="bg-white rounded shadow-sm mb-3">
                         <div class="p-3 border-bottom fs-16 fw-600">
@@ -589,8 +628,8 @@
                                                 <div class="col-5">
                                                     <a href="{{ route('product', $top_product->slug) }}"
                                                        class="d-block text-reset">
-                                                        <img class="img-fit lazyload h-xxl-110px h-xl-80px h-120px"
-                                                             src="{{ static_asset('assets/img/placeholder.jpg') }}"
+                                                        <img class="img-fit h-xxl-110px h-xl-80px h-120px"
+                                                             src="{{ uploaded_asset($top_product->thumbnail_img) }}"
                                                              data-src="{{ uploaded_asset($top_product->thumbnail_img) }}"
                                                              alt="{{ $top_product->getTranslation('name') }}"
                                                              onerror="this.onerror=null;this.src='{{ static_asset('assets/img/placeholder.jpg') }}';">
@@ -682,8 +721,8 @@
                                             @if ($review->user != null)
                                                 <li class="media list-group-item d-flex">
                                                     <span class="avatar avatar-md mr-3">
-                                                        <img class="lazyload"
-                                                             src="{{ static_asset('assets/img/placeholder.jpg') }}"
+                                                        <img class=""
+                                                             src="{{ uploaded_asset($review->user->avatar_original) }}"
                                                              onerror="this.onerror=null;this.src='{{ static_asset('assets/img/placeholder.jpg') }}';"
                                                              @if ($review->user->avatar_original != null) data-src="{{ uploaded_asset($review->user->avatar_original) }}"
                                                              @else
@@ -740,8 +779,8 @@
                                                 <div class="">
                                                     <a href="{{ route('product', $related_product->slug) }}"
                                                        class="d-block">
-                                                        <img class="img-fit lazyload mx-auto h-140px h-md-210px"
-                                                             src="{{ static_asset('assets/img/placeholder.jpg') }}"
+                                                        <img class="img-fit mx-auto h-140px h-md-210px"
+                                                             src="{{ uploaded_asset($related_product->thumbnail_img) }}"
                                                              data-src="{{ uploaded_asset($related_product->thumbnail_img) }}"
                                                              alt="{{ $related_product->getTranslation('name') }}"
                                                              onerror="this.onerror=null;this.src='{{ static_asset('assets/img/placeholder.jpg') }}';">

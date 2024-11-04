@@ -13,6 +13,7 @@ use App\Models\Address;
 use App\Models\Carrier;
 use App\Models\Country;
 use App\Models\Product;
+use App\Models\Division;
 use App\Models\Currency;
 use App\Models\CouponUsage;
 use App\Models\Translation;
@@ -96,12 +97,12 @@ if (!function_exists('filter_products')) {
                 ->where('published', '1')
                 ->where('auction_product', 0)
                 ->where(function ($p) use ($verified_sellers) {
-                    $p->where('added_by', 'admin')->orWhere(function ($q) use ($verified_sellers) {
+                    $p->where('added_by', 'SuperAdmin')->orWhere(function ($q) use ($verified_sellers) {
                         $q->whereIn('user_id', $verified_sellers);
                     });
                 });
         } else {
-            return $products->where('published', '1')->where('auction_product', 0)->where('added_by', 'admin');
+            return $products->where('published', '1')->where('auction_product', 0)->where('added_by', 'SuperAdmin');
         }
     }
 }
@@ -116,12 +117,12 @@ if (!function_exists('get_cached_products')) {
         $verified_sellers = verified_sellers_id();
         if (get_setting('vendor_system_activation') == 1) {
             $products = $products->where(function ($p) use ($verified_sellers) {
-                $p->where('added_by', 'admin')->orWhere(function ($q) use ($verified_sellers) {
+                $p->where('added_by', 'SuperAdmin')->orWhere(function ($q) use ($verified_sellers) {
                     $q->whereIn('user_id', $verified_sellers);
                 });
             });
         } else {
-            $products = $products->where('added_by', 'admin');
+            $products = $products->where('added_by', 'SuperAdmin');
         }
 
         if ($category_id != null) {
@@ -828,7 +829,7 @@ function getShippingCost($carts, $index, $carrier = '')
 
     foreach ($carts as $key => $cart_item) {
         $item_product = Product::find($cart_item['product_id']);
-        if ($item_product->added_by == 'admin') {
+        if ($item_product->added_by == 'SuperAdmin') {
             array_push($admin_products, $cart_item['product_id']);
 
             // For carrier wise shipping
@@ -867,7 +868,7 @@ function getShippingCost($carts, $index, $carrier = '')
     if ($shipping_type == 'flat_rate') {
         return get_setting('flat_rate_shipping_cost') / count($carts);
     } elseif ($shipping_type == 'seller_wise_shipping') {
-        if ($product->added_by == 'admin') {
+        if ($product->added_by == 'SuperAdmin') {
             return get_setting('shipping_cost_admin') / count($admin_products);
         } else {
             return Shop::where('user_id', $product->user_id)->first()->shipping_cost / count($seller_products[$product->user_id]);
@@ -876,7 +877,7 @@ function getShippingCost($carts, $index, $carrier = '')
         $shipping_info = Address::where('id', $carts[0]['address_id'])->first();
         $city = City::where('id', $shipping_info->city_id)->first();
         if ($city != null) {
-            if ($product->added_by == 'admin') {
+            if ($product->added_by == 'SuperAdmin') {
                 return $city->cost / count($admin_products);
             } else {
                 return $city->cost / count($seller_products[$product->user_id]);
@@ -892,7 +893,7 @@ function getShippingCost($carts, $index, $carrier = '')
         $carrier = Carrier::find($carrier);
         if ($carrier->carrier_ranges->first()) {
             $carrier_billing_type   = $carrier->carrier_ranges->first()->billing_type;
-            if ($product->added_by == 'admin') {
+            if ($product->added_by == 'SuperAdmin') {
                 $itemsWeightOrPrice = $carrier_billing_type == 'weight_based' ? $admin_product_total_weight : $admin_product_total_price;
             } else {
                 $itemsWeightOrPrice = $carrier_billing_type == 'weight_based' ? $seller_product_total_weight[$product->user_id] : $seller_product_total_price[$product->user_id];
@@ -902,10 +903,24 @@ function getShippingCost($carts, $index, $carrier = '')
         foreach ($carrier->carrier_ranges as $carrier_range) {
             if ($itemsWeightOrPrice >= $carrier_range->delimiter1 && $itemsWeightOrPrice < $carrier_range->delimiter2) {
                 $carrier_price = $carrier_range->carrier_range_prices->where('zone_id', $user_zone)->first()->price;
-                return $product->added_by == 'admin' ? ($carrier_price / count($admin_products)) : ($carrier_price / count($seller_products[$product->user_id]));
+                return $product->added_by == 'SuperAdmin' ? ($carrier_price / count($admin_products)) : ($carrier_price / count($seller_products[$product->user_id]));
             }
         }
         return 0;
+    } elseif ($shipping_type == 'division_wise_shipping') { // carrier wise shipping
+        $prodIds = $carts->pluck('product_id');
+        $prodDivIds = Product::whereIn('id',$prodIds)->pluck('division_id');
+        $divCharges = Division::whereIn('id',$prodDivIds)->pluck('delivery_charges')->toArray();
+        if(count($divCharges) > 1){
+            $totalShip =  max($divCharges);
+        }
+        else if(count($divCharges) == 0){
+            $totalShip = 0;
+        }
+        else{
+            $totalShip = $divCharges[0];
+        }
+        return $totalShip / count($carts);
     } else {
         if ($product->is_quantity_multiplied && ($shipping_type == 'product_wise_shipping')) {
             return  $product->shipping_cost * $cartItem['quantity'];
@@ -992,7 +1007,7 @@ if (!function_exists('my_asset')) {
         if (env('FILESYSTEM_DRIVER') == 's3') {
             return Storage::disk('s3')->url($path);
         } else {
-            return app('url')->asset($path, $secure);
+            return app('url')->asset('public/'.$path, $secure);
         }
     }
 }
@@ -1007,7 +1022,7 @@ if (!function_exists('static_asset')) {
      */
     function static_asset($path, $secure = null)
     {
-        return app('url')->asset($path, $secure);
+        return app('url')->asset('public/'.$path, $secure);
     }
 }
 
@@ -1062,9 +1077,28 @@ if (!function_exists('isUnique')) {
     }
 }
 
-if (!function_exists('get_setting')) {
-    function get_setting($key, $default = null, $lang = false)
+if (!function_exists('isUniquePhone')) {
+    /**
+     * Generate an asset path for the application.
+     *
+     * @param string $path
+     * @param bool|null $secure
+     * @return string
+     */
+    function isUniquePhone($phone)
     {
+        $user = \App\Models\User::where('phone', $phone)->first();
+
+        if ($user == null) {
+            return '1'; // $user = null means we did not get any match with the email provided by the user inside the database
+        } else {
+            return '0';
+        }
+    }
+}
+
+if (!function_exists('get_setting')) {
+    function get_setting($key, $default = null, $lang = false){
         $settings = Cache::remember('business_settings', 86400, function () {
             return BusinessSetting::all();
         });
@@ -1259,15 +1293,15 @@ if (!function_exists('calculateCommissionAffilationClubPoint')) {
     {
         (new CommissionController)->calculateCommission($order);
 
-        if (addon_is_activated('affiliate_system')) {
-            (new AffiliateController)->processAffiliatePoints($order);
-        }
+        // if (addon_is_activated('affiliate_system')) {
+        //     (new AffiliateController)->processAffiliatePoints($order);
+        // }
 
-        if (addon_is_activated('club_point')) {
-            if ($order->user != null) {
-                (new ClubPointController)->processClubPoints($order);
-            }
-        }
+        // if (addon_is_activated('club_point')) {
+        //     if ($order->user != null) {
+        //         (new ClubPointController)->processClubPoints($order);
+        //     }
+        // }
 
         $order->commission_calculated = 1;
         $order->save();
@@ -1276,8 +1310,7 @@ if (!function_exists('calculateCommissionAffilationClubPoint')) {
 
 // Addon Activation Check
 if (!function_exists('addon_is_activated')) {
-    function addon_is_activated($identifier, $default = null)
-    {
+    function addon_is_activated($identifier, $default = null){
         $addons = Cache::remember('addons', 86400, function () {
             return Addon::all();
         });
@@ -1398,5 +1431,100 @@ if(!function_exists('get_vendor_total_sales')){
             $vendor = auth()->user();
         }
 
+    }
+}
+
+if(!function_exists('check_starting_character')){
+    /**
+     * @param $string
+     * @param number
+     */
+    function check_starting_character($string) {
+        // Check if the string starts with a letter
+        if (preg_match('/^[a-zA-Z]/', $string)) {
+            return 1;
+        }
+        // Check if the string starts with a number
+        elseif (preg_match('/^[0-9]/', $string)) {
+            return 2;
+        }
+        // If it doesn't start with a letter or number
+        else {
+            return 3;
+        }
+    }
+}
+
+if(!function_exists('get_token_post_mnp')){
+    function get_token_post_mnp() {
+        $payload = [
+            "client_id" => "psp_api@mulphico.pk",
+            "client_secret" => "psP@001++",
+            "grant_type" => "client_credentials"
+        ];
+    
+        $curl = curl_init();
+        curl_setopt_array($curl, array(
+            CURLOPT_URL => 'https://mnpapps-dev-pspapi.azurewebsites.net/api/AuthenticateUser',
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_ENCODING => '',
+            CURLOPT_MAXREDIRS => 10,
+            CURLOPT_TIMEOUT => 0,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
+            CURLOPT_CUSTOMREQUEST => 'POST',
+            CURLOPT_POSTFIELDS => json_encode($payload),
+            CURLOPT_HTTPHEADER => array(
+                'Accept: application/json',
+                'Content-Type: application/json'
+            ),
+        ));
+        
+        $response = curl_exec($curl);
+        
+        if (curl_errno($curl)) {
+            echo 'cURL Error: ' . curl_error($curl);
+        }
+        
+        curl_close($curl);
+    
+        $decodedResponse = json_decode($response, true);
+    
+        if ($decodedResponse['responseCode'] == "100") {
+            return $decodedResponse['responseData']['jwTtoken'];
+        }
+    
+        return null;
+    }
+    
+}
+
+if(!function_exists('get_mnp_post_order_status')){
+    function get_mnp_post_order_status($token, $order_id) {
+        $curl = curl_init();
+        curl_setopt_array($curl, array(
+            CURLOPT_URL => 'https://mnpapps-dev-pspapi.azurewebsites.net/api/Orders/GetOrderStatus/'.$order_id,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_ENCODING => '',
+            CURLOPT_MAXREDIRS => 10,
+            CURLOPT_TIMEOUT => 0,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
+            CURLOPT_CUSTOMREQUEST => 'GET',
+            CURLOPT_HTTPHEADER => array(
+                'Authorization: Bearer '. $token,
+                'Accept: application/json',
+                'Content-Type: application/json'
+            ),
+        ));
+
+        $response = curl_exec($curl);
+        
+        if (curl_errno($curl)) {
+            echo 'cURL Error: ' . curl_error($curl);
+        }
+
+        curl_close($curl);
+        return $response;
     }
 }

@@ -5,7 +5,7 @@
 <div class="modal-body">
     <div class="row gutters-5">
         @foreach ($stocks as $key => $stock)
-            <div class="col-lg-3 col-sm-6">
+            <div class="col-lg-4 col-sm-6">
                 <label class="aiz-megabox d-block">
                     <input type="radio" name="variant" value="{{ $stock->variant }}" @if ($stock->qty <= 0)
                         disabled

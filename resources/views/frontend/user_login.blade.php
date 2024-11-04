@@ -46,13 +46,14 @@
                                     <form class="form-default" role="form" action="{{ route('login') }}" method="POST">
                                         @csrf
                                         @if (addon_is_activated('otp_system') && env("DEMO_MODE") != "On")
-                                            <div class="form-group phone-form-group mb-1">
+                                            <div class="form-group phone-form-group mb-1 d-none">
+                                                <label><b>Phone:</b></label>
                                                 <input type="tel" id="phone-code" class="form-control{{ $errors->has('phone') ? ' is-invalid' : '' }}" value="{{ old('phone') }}" placeholder="" name="phone" autocomplete="off">
                                             </div>
 
                                             <input type="hidden" name="country_code" value="">
 
-                                            <div class="form-group email-form-group mb-1 d-none">
+                                            <div class="form-group email-form-group mb-1">
                                                <label><b>Email:</b></label>
                                                 <input type="email" class="form-control {{ $errors->has('email') ? ' is-invalid' : '' }}" value="{{ old('email') }}" placeholder="{{  translate('Email') }}" name="email" id="email" autocomplete="off">
                                                 @if ($errors->has('email'))
@@ -63,7 +64,7 @@
                                             </div>
 
                                             <div class="form-group text-right">
-                                                <button class="btn btn-link p-0 opacity-50 text-reset" type="button" onclick="toggleEmailPhone(this)">{{ translate('Use Email Instead') }}</button>
+                                                <button class="btn btn-link p-0 opacity-50 text-reset" type="button" onclick="toggleEmailPhone(this)">{{ translate('Use Phone Instead') }}</button>
                                             </div>
                                         @else
                                             <div class="form-group">
@@ -92,8 +93,11 @@
                                                 </label>
                                             </div>
                                             <div class="col-6 text-right">
-                                                <a href="{{ route('password.request') }}" class="text-reset fs-14">{{ translate('Forgot password?')}}</a>
-                                            </div>
+                                            <a href="#" class="text-reset fs-14"
+                                                onclick="return checkEmailAndRedirect()">{{ translate('Forgot password?') }}</a>
+                                        </div>
+
+
                                         </div>
 
                                         <div class="mb-5">
@@ -128,8 +132,7 @@
                                         </div>
                                     @endif
 
-                                    @if(get_setting('google_login') == 1 || get_setting('facebook_login') == 1 || get_setting('twitter_login') == 1 || get_setting('apple_login') == 1)
-                                        <div class="separator mb-3">
+                                    <div class="separator mb-3">
                                             <span class="bg-white px-3 opacity-60">{{ translate('Or Login With')}}</span>
                                         </div>
                                         <ul class="list-inline social colored text-center mb-5">
@@ -140,13 +143,13 @@
                                                     </a>
                                                 </li>
                                             @endif
-                                            @if(get_setting('google_login') == 1)
-                                                <li class="list-inline-item">
+                                            
+                                                 <li class="list-inline-item">
                                                     <a href="{{ route('social.login', ['provider' => 'google']) }}" class="google">
                                                         <i class="lab la-google"></i>
                                                     </a>
                                                 </li>
-                                            @endif
+                                            
                                             @if (get_setting('twitter_login') == 1)
                                                 <li class="list-inline-item">
                                                     <a href="{{ route('social.login', ['provider' => 'twitter']) }}" class="twitter">
@@ -163,7 +166,6 @@
                                                 </li>
                                             @endif
                                         </ul>
-                                    @endif
                                 </div>
                                 <div class="text-center">
                                     <p class="text-black mb-0">{{ translate('Dont have an account?')}}</p>
@@ -180,7 +182,7 @@
 
 @section('script')
     <script type="text/javascript">
-        var isPhoneShown = true,
+        var isPhoneShown = false,
             countryData = window.intlTelInputGlobals.getCountryData(),
             input = document.querySelector("#phone-code");
 
@@ -245,5 +247,15 @@
             $('#email').val('deliveryboy@example.com');
             $('#password').val('123456');
         }
+        function checkEmailAndRedirect() {
+        var email = document.querySelector('input[name="email"]').value;
+        if (email === '') {
+            AIZ.plugins.notify('danger', '{{ translate('Please enter your email address first.') }}');
+            return false;
+        }
+
+        window.location.href = "{{ route('user.forgetpassword') }}" + "?email=" + encodeURIComponent(email);
+        return false;
+    }
     </script>
 @endsection

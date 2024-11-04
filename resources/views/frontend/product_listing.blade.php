@@ -1,19 +1,25 @@
 @extends('frontend.layouts.app')
 
-@if (isset($category_id))
+@if (isset($category_id) && !$parentcategories)
     @php
         $meta_title = \App\Models\Category::find($category_id)->meta_title;
         $meta_description = \App\Models\Category::find($category_id)->meta_description;
     @endphp
-@elseif (isset($brand_id))
+@elseif (isset($brand_id) && !$principal)
     @php
         $meta_title = \App\Models\Brand::find($brand_id)->meta_title;
         $meta_description = \App\Models\Brand::find($brand_id)->meta_description;
     @endphp
 @else
     @php
-        $meta_title         = get_setting('meta_title');
-        $meta_description   = get_setting('meta_description');
+        if($query == null && $query == ''){
+            $meta_title         = \App\Models\Division::find($category_id)->name;
+            $meta_description   = get_setting('meta_description');
+        }
+        else{
+            $meta_title         = 'Search: '.ucfirst($query);
+            $meta_description   = get_setting('meta_description');
+        }
     @endphp
 @endif
 
@@ -40,7 +46,7 @@
         <div class="container sm-px-0">
             <form class="" id="search-form" action="" method="GET">
                 <div class="row">
-                    <div class="col-xl-3">
+                    <div class="col-xl-4">
                         <div class="aiz-filter-sidebar collapse-sidebar-wrap sidebar-xl sidebar-right z-1035">
                             <div class="overlay overlay-fixed dark c-pointer" data-toggle="class-toggle" data-target=".aiz-filter-sidebar" data-same=".filter-sidebar-thumb"></div>
                             <div class="collapse-sidebar c-scrollbar-light text-left">
@@ -58,45 +64,48 @@
                                     </div>
                                     <div class="collapse show" id="collapse_1">
                                         <ul class="p-3 list-unstyled">
-                                            @if (!isset($category_id))
-                                                @foreach (\App\Models\Category::where('level', 0)->get() as $category)
+                                            @if (!isset($category_id) || isset($parentcategories) && $parentcategories)
+                                                @foreach (\App\Models\Category::where('level', 0)->where('division_id',$category_id)->get() as $category)
                                                     <li class="mb-2 ml-2">
                                                         <a class="text-reset fs-14" href="{{ route('products.category', $category->slug) }}">{{ $category->getTranslation('name') }}</a>
                                                     </li>
                                                 @endforeach
                                             @else
                                                 <li class="mb-2">
-                                                    <a class="text-reset fs-14 fw-600" href="{{ route('search') }}">
+                                                    <a class="text-reset fs-14 fw-600" href="{{ route('categories.all') }}">
                                                         <i class="las la-angle-left"></i>
                                                         {{ translate('All Categories')}}
                                                     </a>
                                                 </li>
+                                                {{--
                                                 @if(isset($parentcategories) && $parentcategories != false)
-                                                @foreach($parentcategories as $categoryId)
-                                                @if($categoryId != null && $categoryId != 'null')
-                                                @if (\App\Models\Category::find($categoryId)->parent_id != 0)
-                                                    <li class="mb-2">
-                                                        <a class="text-reset fs-14 fw-600" href="{{ route('products.category', \App\Models\Category::find(\App\Models\Category::find($categoryId)->parent_id)->slug) }}">
-                                                            <i class="las la-angle-left"></i>
-                                                            {{ \App\Models\Category::find(\App\Models\Category::find($categoryId)->parent_id)->getTranslation('name') }}
-                                                        </a>
-                                                    </li>
-                                                    <li class="mb-2">
-                                                    <a class="text-reset fs-14 fw-600" href="{{ route('products.category', \App\Models\Category::find($categoryId)->slug) }}">
-                                                        <i class="las la-angle-left"></i>
-                                                        {{ \App\Models\Category::find($categoryId)->getTranslation('name') }}
-                                                    </a>
-                                                </li>
-                                                    @endif
+                                                    @foreach($parentcategories as $categoryId)
+                                                        @if($categoryId != null && $categoryId != 'null')
+                                                            @if (\App\Models\Category::find($categoryId)->parent_id != 0)
+                                                                <li class="mb-2">
+                                                                    <a class="text-reset fs-14 fw-600" href="{{ route('products.category', \App\Models\Category::find(\App\Models\Category::find($categoryId)->parent_id)->slug) }}">
+                                                                        <i class="las la-angle-left"></i>
+                                                                        {{ \App\Models\Category::find(\App\Models\Category::find($categoryId)->parent_id)->getTranslation('name') }}
+                                                                    </a>
+                                                                </li>
+                                                                <li class="mb-2">
+                                                                    <a class="text-reset fs-14 fw-600" href="{{ route('products.category', \App\Models\Category::find($categoryId)->slug) }}">
+                                                                        <i class="las la-angle-left"></i>
+                                                                        {{ \App\Models\Category::find($categoryId)->getTranslation('name') }}
+                                                                    </a>
+                                                                </li>
+                                                            @endif
+                                                        @endif
+                                                        @foreach (\App\Utility\CategoryUtility::get_immediate_children_ids($categoryId) as $key => $id)
+                                                            <li class="ml-4 mb-2">
+                                                                <a class="text-reset fs-14" href="{{ route('products.category', \App\Models\Category::find($id)->slug) }}">{{ \App\Models\Category::find($id)->getTranslation('name') }}</a>
+                                                            </li>
+                                                        @endforeach
+                                                    @endforeach
+                                                @else
                                                 @endif
-                                                @foreach (\App\Utility\CategoryUtility::get_immediate_children_ids($categoryId) as $key => $id)
-                                                    <li class="ml-4 mb-2">
-                                                        <a class="text-reset fs-14" href="{{ route('products.category', \App\Models\Category::find($id)->slug) }}">{{ \App\Models\Category::find($id)->getTranslation('name') }}</a>
-                                                    </li>
-                                                @endforeach
-                                            @endforeach
-                                            @else 
-                                            @if (\App\Models\Category::find($category_id)->parent_id != 0)
+                                                --}} 
+                                                @if (\App\Models\Category::find($category_id)->parent_id != 0)
                                                     <li class="mb-2">
                                                         <a class="text-reset fs-14 fw-600" href="{{ route('products.category', \App\Models\Category::find(\App\Models\Category::find($category_id)->parent_id)->slug) }}">
                                                             <i class="las la-angle-left"></i>
@@ -115,7 +124,6 @@
                                                         <a class="text-reset fs-14" href="{{ route('products.category', \App\Models\Category::find($id)->slug) }}">{{ \App\Models\Category::find($id)->getTranslation('name') }}</a>
                                                     </li>
                                                 @endforeach
-                                            @endif
                                             @endif
                                         </ul>
                                     </div>
@@ -165,9 +173,9 @@
 
                                 @foreach ($attributes as $attribute)
                                     <div class="bg-white shadow-sm rounded mb-3">
-                                        <div class="fs-15 fw-600 p-3 border-bottom">
-                                            <a href="#" class="dropdown-toggle text-dark filter-section collapsed" data-toggle="collapse" data-target="#collapse_{{ str_replace(' ', '_', $attribute->name) }}">
-                                                {{ translate('Filter by') }} {{ $attribute->getTranslation('name') }}
+                                        <div class="fs-15 p-3 border-bottom">
+                                            <a href="#" class="dropdown-toggle text-dark text-wrap filter-section collapsed text-wrap" data-toggle="collapse" data-target="#collapse_{{ str_replace(' ', '_', $attribute->name) }}" style="font-size: .75rem;">
+                                                <span class="flex-shrink-0 mr-2">{{ translate('Filter by') }}</span> <span class="fw-600 flex-shrink-1">{{ $attribute->getTranslation('name') }}</span>
                                             </a>
                                         </div>
                                         <div class="collapse" id="collapse_{{ str_replace(' ', '_', $attribute->name) }}">
@@ -192,7 +200,7 @@
                                 @if (get_setting('color_filter_activation'))
                                     <div class="bg-white shadow-sm rounded mb-3">
                                         <div class="fs-15 fw-600 p-3 border-bottom">
-                                            <a href="#" class="dropdown-toggle text-dark filter-section collapsed" data-toggle="collapse" data-target="#collapse_color">
+                                            <a href="#" class="dropdown-toggle text-dark filter-section collapsed text-wrap" data-toggle="collapse" data-target="#collapse_color" style="font-size: .75rem;">
                                                 {{ translate('Filter by color')}}
                                             </a>
                                         </div>
@@ -221,25 +229,36 @@
                             </div>
                         </div>
                     </div>
-                    <div class="col-xl-9">
+                    <div class="col-xl-8">
 
                         <ul class="breadcrumb bg-transparent p-0">
                             <li class="breadcrumb-item opacity-50">
                                 <a class="text-reset" href="{{ route('home') }}">{{ translate('Home')}}</a>
                             </li>
-                            @if(!isset($category_id))
-                                <li class="breadcrumb-item fw-600  text-dark">
-                                    <a class="text-reset" href="{{ route('search') }}">"{{ translate('All Categories')}}"</a>
-                                </li>
+                            @if(!$parentcategories)
+                                @if(!isset($category_id))
+                                    <li class="breadcrumb-item fw-600  text-dark">
+                                        <a class="text-reset" href="{{ route('categories.all') }}">{{ translate('All Categories')}}</a>
+                                    </li>
+                                @else
+                                    <li class="breadcrumb-item opacity-50">
+                                        <a class="text-reset" href="{{ route('categories.all') }}">{{ translate('All Categories')}}</a>
+                                    </li>
+                                @endif
+                                @if(isset($category_id))
+                                    <li class="text-dark fw-600 breadcrumb-item">
+                                        <a class="text-reset" href="{{ route('products.category', \App\Models\Category::find($category_id)->slug) }}">"{{ \App\Models\Category::find($category_id)->getTranslation('name') }}"</a>
+                                    </li>
+                                @endif
                             @else
                                 <li class="breadcrumb-item opacity-50">
-                                    <a class="text-reset" href="{{ route('search') }}">{{ translate('All Categories')}}</a>
+                                    <a class="text-reset" href="#">{{ translate('All Divisions')}}</a>
                                 </li>
-                            @endif
-                            @if(isset($category_id))
-                                <li class="text-dark fw-600 breadcrumb-item">
-                                    <a class="text-reset" href="{{ route('products.category', \App\Models\Category::find($category_id)->slug) }}">"{{ \App\Models\Category::find($category_id)->getTranslation('name') }}"</a>
-                                </li>
+                                @if(isset($category_id))
+                                    <li class="text-dark fw-600 breadcrumb-item">
+                                        <a class="text-reset" href="{{url('parent-category/')}}/{{\App\Models\Division::find($category_id)->name}}">{{ \App\Models\Division::find($category_id)->name }}</a>
+                                    </li>
+                                @endif
                             @endif
                         </ul>
                           @if(isset($main_image) && $main_image != null)
@@ -248,7 +267,7 @@
                                  <div class="col-xl col-md-12">
                                     <div class="mb-3 mb-lg-0">
                                         <a href="https://www.google.com/" class="d-block text-reset">
-                                            <img src="{{ uploaded_asset($main_image) }}" alt=" promo" class="img-fluid w-100 lazyloaded">
+                                            <img src="{{ uploaded_asset($main_image) }}" alt=" promo" class="img-fluid w-100">
                                         </a>
                                     </div>
                                  </div>
@@ -261,7 +280,11 @@
                                 <div class="col-lg col-10">
                                     <h1 class="h6 fw-600 text-body">
                                         @if(isset($category_id))
-                                            {{ \App\Models\Category::find($category_id)->getTranslation('name') }}
+                                            @if(!$parentcategories)
+                                                {{ \App\Models\Category::find($category_id)->getTranslation('name') }}
+                                            @else
+                                                {{\App\Models\Division::find($category_id)->name}}
+                                            @endif
                                         @elseif(isset($query))
                                             {{ translate('Search result for ') }}"{{ $query }}"
                                         @else
@@ -280,7 +303,12 @@
                                         <label class="mb-0 opacity-50">{{ translate('Brands')}}</label>
                                         <select class="form-control form-control-sm aiz-selectpicker" data-live-search="true" name="brand" onchange="filter()">
                                             <option value="">{{ translate('All Brands')}}</option>
-                                            @foreach (\App\Models\Brand::all() as $brand)
+                                            {{--
+                                                @foreach (\App\Models\Brand::all() as $brand)
+                                                    <option value="{{ $brand->slug }}" @isset($brand_id) @if ($brand_id == $brand->id) selected @endif @endisset>{{ $brand->getTranslation('name') }}</option>
+                                                @endforeach
+                                            --}}
+                                            @foreach ($products_brands as $brand)
                                                 <option value="{{ $brand->slug }}" @isset($brand_id) @if ($brand_id == $brand->id) selected @endif @endisset>{{ $brand->getTranslation('name') }}</option>
                                             @endforeach
                                         </select>
@@ -293,6 +321,8 @@
                                         <option value="oldest" @isset($sort_by) @if ($sort_by == 'oldest') selected @endif @endisset>{{ translate('Oldest')}}</option>
                                         <option value="price-asc" @isset($sort_by) @if ($sort_by == 'price-asc') selected @endif @endisset>{{ translate('Price low to high')}}</option>
                                         <option value="price-desc" @isset($sort_by) @if ($sort_by == 'price-desc') selected @endif @endisset>{{ translate('Price high to low')}}</option>
+                                        <option value="alpha-a-z" @isset($sort_by) @if ($sort_by == 'alpha-a-z') selected @endif @endisset>{{ translate('From A To Z')}}</option>
+                                        <option value="alpha-z-a" @isset($sort_by) @if ($sort_by == 'alpha-z-a') selected @endif @endisset>{{ translate('From Z To A')}}</option>
                                     </select>
                                 </div>
                             </div>

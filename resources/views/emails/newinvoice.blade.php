@@ -61,12 +61,11 @@
 <body>
 	<div>
 		@php
-        
 			$logo = get_setting('header_logo');
 		@endphp
         <?php
-        $subtotal_s = 0;
-        $total_s = 0;
+			$subtotal_s = 0;
+			$total_s = 0;
         ?>
 		<div style="background: #eceff4;padding: 1.5rem;">
 			<table>
@@ -151,9 +150,9 @@
                             ?>
 		                @endif
 					@endforeach
-                    <?php
+                    	<?php
                             $total_s += $order->grand_total;
-                            ?>
+						?>
 				@endforeach
 	            </tbody>
 			</table>

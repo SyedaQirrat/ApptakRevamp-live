@@ -26,3 +26,6 @@
         </div>
     </div>
 </div>
+
+<!-- Login Modal -->
+@include('frontend.partials.login_modal')

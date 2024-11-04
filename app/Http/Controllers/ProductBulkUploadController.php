@@ -6,8 +6,11 @@ use Illuminate\Http\Request;
 use App\Models\Category;
 use App\Models\Brand;
 use App\Models\User;
-use App\Models\ProductsImport;
+use App\Imports\ProductsImport;
+use App\Imports\ProductVariationsImport;
+use App\Models\BulkUserImport;
 use App\Exports\ProductsExport;
+use App\Imports\CategoryImport;
 use PDF;
 use Excel;
 use Auth;
@@ -70,12 +73,20 @@ class ProductBulkUploadController extends Controller
 
     public function bulk_upload(Request $request)
     {
-        if($request->hasFile('bulk_file')){
-            $import = new ProductsImport;
-            Excel::import($import, request()->file('bulk_file'));
+        ini_set('max_execution_time', 300);
+        ini_set("memory_limit","512M");
+        try{
+            if($request->hasFile('bulk_file')){
+                $import = new ProductsImport;
+                Excel::import($import, request()->file('bulk_file'));
+                flash(translate('Data imported successfully'))->success();
+            }
+            return back();
         }
-        
-        return back();
+        catch(\Exception $e){
+            flash(translate($e->getMessage()));
+            return back();
+        }
     }
 
 }

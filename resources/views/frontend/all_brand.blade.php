@@ -41,10 +41,9 @@
                 <div class="row row-cols-xxl-6 row-cols-xl-5 row-cols-lg-4 row-cols-md-3 row-cols-2 gutters-10">
                     @foreach ($brands = \App\Models\Brand::paginate(30) as $brand)
                         <div class="col text-center">
-                            <a href="{{ route('products.brand', $brand->slug) }}"
-                                class="d-block border-light hov-shadow-md mb-3 rounded border p-3">
-                                <img src="{{ uploaded_asset($brand->logo) }}" class="lazyload h-70px mw-100 mx-auto"
-                                    alt="{{ $brand->getTranslation('name') }}">
+                            <a href="{{ route('products.brand', $brand->slug) }}" class="d-flex flex-column justify-content-center border-light hov-shadow-md mb-3 rounded border p-3">
+                                <img src="{{ uploaded_asset($brand->logo) }}" class="lazyload h-70px mw-100 mx-auto" alt="{{ $brand->getTranslation('name') }}">
+                                <span class="mt-1 text-center">{{$brand->name}}</span>
                             </a>
                         </div>
                     @endforeach

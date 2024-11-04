@@ -1,5 +1,5 @@
 <div class="">
-    @foreach (\App\Models\Address::where('user_id',$user_id)->get() as $key => $address)
+    @foreach (\App\Models\Address::with(['country','state','city','area'])->where('user_id',$user_id)->get() as $key => $address)
         <label class="aiz-megabox d-block bg-white" style="display:block">
             <input type="radio" name="address_id" value="{{ $address->id }}" @if ($address->set_default) checked @endif required>
             <span class="d-flex p-3 pad-all aiz-megabox-elem">
@@ -14,12 +14,20 @@
                         <span class="strong-600 ml-2">{{ $address->postal_code }}</span>
                     </div>
                     <div>
+                        <span class="alpha-6">{{ translate('Area') }}:</span>
+                        <span class="strong-600 ml-2">{{ $address->area->name }}</span>
+                    </div>
+                    <div>
                         <span class="alpha-6">{{ translate('City') }}:</span>
-                        <span class="strong-600 ml-2">{{ $address->city }}</span>
+                        <span class="strong-600 ml-2">{{ $address->city->name }}</span>
+                    </div>
+                    <div>
+                        <span class="alpha-6">{{ translate('State') }}:</span>
+                        <span class="strong-600 ml-2">{{ $address->state->name }}</span>
                     </div>
                     <div>
                         <span class="alpha-6">{{ translate('Country') }}:</span>
-                        <span class="strong-600 ml-2">{{ $address->country }}</span>
+                        <span class="strong-600 ml-2">{{ $address->country->name }}</span>
                     </div>
                     <div>
                         <span class="alpha-6">{{ translate('Phone') }}:</span>

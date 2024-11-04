@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\Cart;
 use App\Models\Address;
 use App\Models\Product;
+use App\Models\Division;
 use App\Models\ProductStock;
 use App\Models\OrderDetail;
 use App\Models\CouponUsage;
@@ -20,6 +21,10 @@ use Auth;
 use Illuminate\Support\Facades\DB;
 use Mail;
 use App\Mail\InvoiceEmailManager;
+use App\Models\City;
+use App\Models\Country;
+use App\Models\DepoModel;
+use App\Models\State;
 use App\Utility\NotificationUtility;
 use CoreComponentRepository;
 use App\Utility\SmsUtility;
@@ -133,7 +138,7 @@ class OrderController extends Controller
 
     public function show($id)
     {
-        $order = Order::findOrFail(decrypt($id));
+        $order = Order::findOrFail(decrypt($id));        
         if(count($order->orderDetails) < 1){
             flash(translate('No product found in this order'))->error();
             return redirect()->back();
@@ -188,18 +193,18 @@ class OrderController extends Controller
         $combined_order = $orderService->createCombinedOrder($user, $shippingAddress);
         $seller_products = $orderService->groupProductsBySeller($cartItems);
 
-
-               
         foreach ($seller_products as $owner_id => $seller_product) {
             $seller_productsnew = $orderService->groupProductsByType($seller_product, $owner_id);
             foreach($seller_productsnew as $seller_productnew){
                 $result = $orderService->createIndividualOrder($request, $combined_order, $seller_productnew, false, $user, $owner_id);
-                        if($result['status'] == false){
-                            flash($result['message'])->warning();
-                            return redirect()->route('cart')->send();
-                        }
+                if($result['status'] == false){
+                    flash($result['message'])->warning();
+                    return redirect()->route('cart')->send();
+                }
+            }
         }
-        }
+
+        self::post_order_on_mnp($combined_order,$cartItems,$shippingAddress,$request);
 
         Cart::where('user_id', $user->id)->delete();
 
@@ -369,10 +374,10 @@ class OrderController extends Controller
      * @param int $id
      * @return \Illuminate\Http\Response
      */
-    public function edit($id)
-    {
-        //
-    }
+    // public function edit($id)
+    // {
+    //     //
+    // }
 
     /**
      * Update the specified resource in storage.
@@ -383,7 +388,293 @@ class OrderController extends Controller
      */
     public function update(Request $request, $id)
     {
-        //
+        $order = Order::findOrFail($id);
+        if($order != null){
+            if($request->update_type == 'add-item'){
+                $subtotal = 0;
+                $tax = 0;
+                $shipping = 0;
+                $coupon_discount = 0;
+                $order_details = $order->orderDetails;
+                $product = Product::find($request->product_id);
+                $product_info = ['variation' => $request->variant, 'shipping_type' => 'home_delivery'];
+                $newItem = true;
+                if(count($order_details) == 0){
+                    $newItem = true;   
+                }
+                else{
+                    foreach($order_details as $key => $order_detail){
+                        if($order_detail->product_id == $request->product_id){
+                            if($order_detail->variation == $request->variant){
+                                $product_stock = ProductStock::where('product_id', $request->product_id)->where('variant', $request->variant)->first();
+                                if ($product->digital != 1 && 1 > ($product_stock->qty + get_vendor_quantity($product))) {
+                                    return ['status' => false, 'message' => translate('The requested quantity is not available for ') . $product->getTranslation('name')];
+                                }
+                                else{
+                                    if($product->digital != 1){
+                                        $product_stock->qty -= 1;
+                                        $product_stock->save();
+                                    }
+                                }
+                                $order_detail->quantity += 1;        
+                                $order_detail->price = cart_product_price($product_info, $product, false, false) * $order_detail->quantity;
+                                $order_detail->tax = cart_product_tax($product_info, $product, false) * $order_detail->quantity;                      
+                                $order_detail->save();
+                                $product->num_of_sale += 1;
+                                $product->save();
+                                $newItem = false;
+                                break;
+                            }
+                        }
+                    }
+                    if($newItem){                        
+                        $order_detail                        = new OrderDetail;
+                        $order_detail->order_id              = $order->id;
+                        $order_detail->seller_id             = $product->user_id;
+                        $order_detail->product_id            = $product->id;
+                        $order_detail->variation             = $request->variant;
+                        $order_detail->quantity              = $request->quantity;
+                        $order_detail->price                 = cart_product_price($product_info, $product, false, false) * $request->quantity;
+                        $order_detail->tax                   = cart_product_tax($product_info, $product, false) * $request->quantity;
+                        $order_detail->shipping_type         = $product_info['shipping_type'];
+                        $order_detail->product_referral_code = null;
+                        $order_detail->shipping_cost         = getShippingCost($order->orderDetails,0);
+                        $order_detail->file_id               = null;
+                        $order_detail->save();
+                        
+                        $product->num_of_sale += $request->quantity;
+                        $product->save();
+                    }
+                }
+
+                $order->refresh();
+                \Log::info('Order Detail Count after Addition : '.count($order->orderDetails));
+
+                foreach($order->orderDetails as $key => $order_detail){
+                    $subtotal += $order_detail->price;
+                    $tax += $order_detail->tax;
+
+                    $order_detail->shipping_cost = getShippingCost($order->orderDetails, $key);
+                    $order_detail->save();
+
+                    $shipping += $order_detail->shipping_cost;
+                }
+
+                $orderService = new \App\Services\OrderService;
+                $bankcharges = $orderService->getbankcharges($request, $subtotal);
+                $order->grand_total = $subtotal + $tax + $shipping + $bankcharges;
+                $order->bank_charges = $bankcharges;
+                $order->save();
+
+                $combined_total = 0;
+                $combined_bank_charges = 0;
+
+                $combinedOrder = $order->combined_order;
+                if($combinedOrder != null){
+                    foreach($combinedOrder->orders as $cmborder){
+                        $combined_total += $cmborder->grand_total;                 
+                        $combined_bank_charges += $cmborder->bank_charges;                 
+                    }
+                
+                    $combinedOrder->grand_total = $combined_total;
+                    $combinedOrder->bank_charges = $combined_bank_charges;
+                    $combinedOrder->save();
+                }
+                
+                return ['status' => true];
+            }
+            else if($request->update_type == 'update-qty'){
+                $subtotal = 0;
+                $tax = 0;
+                $shipping = 0;
+                $coupon_discount = 0;
+                $order_details = $order->orderDetails;
+                $product = Product::find($request->product_id);
+                $product_info = ['variation' => $request->variant, 'shipping_type' => 'home_delivery'];
+                foreach($order_details as $key => $order_detail){
+                    if($order_detail->product_id == $request->product_id){
+                        if($order_detail->variation == $request->variant){
+                            $product_stock = ProductStock::where('product_id', $request->product_id)->where('variant', $request->variant)->first();
+                            if ($product->digital != 1 && 1 > ($product_stock->qty + get_vendor_quantity($product))) {
+                                return ['status' => false, 'message' => translate('The requested quantity is not available for ') . $product->getTranslation('name')];
+                            }
+                            else{
+                                if($product->digital != 1){
+                                    if($request->quantity_type == 'plus'){
+                                        $product_stock->qty -= 1;
+                                    }
+                                    else if($request->quantity_type == 'minus'){
+                                        $product_stock->qty += 1;
+                                    }
+                                    $product_stock->save();
+                                }
+                            }
+                            if($request->quantity_type == 'plus'){
+                                $order_detail->quantity += 1;        
+                                $product->num_of_sale += 1;
+                            }
+                            else if($request->quantity_type == 'minus'){
+                                $order_detail->quantity -= 1;        
+                                $product->num_of_sale -= 1;
+                            }
+                            $order_detail->price = cart_product_price($product_info, $product, false, false) * $order_detail->quantity;
+                            $order_detail->tax = cart_product_tax($product_info, $product, false) * $order_detail->quantity;
+                            $order_detail->save();
+                            $product->save();
+                            break;
+                        }
+                    }
+                }
+
+                $order->refresh();
+                
+                foreach($order->orderDetails as $key => $order_detail){
+                    $subtotal += $order_detail->price;
+                    $tax += $order_detail->tax;
+
+                    $order_detail->shipping_cost = getShippingCost($order->orderDetails, $key);
+                    $order_detail->save();
+
+                    $shipping += $order_detail->shipping_cost;
+                }
+
+                $orderService = new \App\Services\OrderService;
+                $bankcharges = $orderService->getbankcharges($request, $subtotal);
+                $order->grand_total = $subtotal + $tax + $shipping + $bankcharges;
+                $order->bank_charges = $bankcharges;
+                $order->save();
+
+                $combined_total = 0;
+                $combined_bank_charges = 0;
+
+                $combinedOrder = $order->combined_order;
+                if($combinedOrder != null){
+                    foreach($combinedOrder->orders as $cmborder){
+                        $combined_total += $cmborder->grand_total;                 
+                        $combined_bank_charges += $cmborder->bank_charges;                 
+                    }
+                
+                    $combinedOrder->grand_total = $combined_total;
+                    $combinedOrder->bank_charges = $combined_bank_charges;
+                    $combinedOrder->save();
+                }
+                return ['status' => true];
+            }
+            else if($request->update_type == 'del-item'){
+                $subtotal = 0;
+                $tax = 0;
+                $shipping = 0;
+                $coupon_discount = 0;
+                $order_details = $order->orderDetails;
+                $product = Product::find($request->product_id);
+                $product_info = ['variation' => $request->variant, 'shipping_type' => 'home_delivery'];
+                if(count($order_details) == 1){
+                    return ['status' => false, 'msg' => 'Atleast one product must be included in order'];
+                }
+                foreach($order_details as $key => $order_detail){
+                    if($order_detail->product_id == $request->product_id){
+                        if($order_detail->variation == $request->variant){                            
+                            $product_stock = ProductStock::where('product_id', $request->product_id)->where('variant', $request->variant)->first();
+                            if($product->digital != 1){
+                                $product_stock->qty += $order_detail->quantity;
+                                $product_stock->save();
+                            }
+                            $product->num_of_sale -= $order_detail->quantity;
+                            $product->save();                            
+                            $order_detail->delete();
+                            break;
+                        }
+                    }
+                }
+
+                $order->refresh();
+                
+                foreach($order->orderDetails as $key => $order_detail){
+                    $subtotal += $order_detail->price;
+                    $tax += $order_detail->tax;
+
+                    $order_detail->shipping_cost = getShippingCost($order->orderDetails, $key);
+                    $order_detail->save();
+
+                    $shipping += $order_detail->shipping_cost;
+                }
+
+                $orderService = new \App\Services\OrderService;
+                $bankcharges = $orderService->getbankcharges($request, $subtotal);
+                $order->grand_total = $subtotal + $tax + $shipping + $bankcharges;
+                $order->bank_charges = $bankcharges;
+                $order->save();
+
+                $combined_total = 0;
+                $combined_bank_charges = 0;
+
+                $combinedOrder = $order->combined_order;
+                if($combinedOrder != null){
+                    foreach($combinedOrder->orders as $cmborder){
+                        $combined_total += $cmborder->grand_total;                 
+                        $combined_bank_charges += $cmborder->bank_charges;                 
+                    }
+                
+                    $combinedOrder->grand_total = $combined_total;
+                    $combinedOrder->bank_charges = $combined_bank_charges;
+                    $combinedOrder->save();
+                }
+                
+                return ['status' => true];
+
+            }
+            else if($request->update_type ==  'edit-address'){
+                $combinedOrder = $order->combined_order;
+                if($combinedOrder != null){
+                    $shippingAddress['name']        = $request->name;
+                    $shippingAddress['email']       = $request->email;
+                    $shippingAddress['address']     = $request->address;
+                    $shippingAddress['country']     = Country::where('id',$request->country_id)->first()->name;
+                    $shippingAddress['state']       = State::where('id',$request->state_id)->first()->name;;
+                    $shippingAddress['city']        = City::where('id',$request->city_id)->first()->name;
+                    $shippingAddress['postal_code'] = $request->postal_code;
+                    $shippingAddress['phone']       = '+'.$request->country_code.$request->phone;
+                    $depot =  DepoModel::where('area', $request->depo_id)->first();
+                    if($depot){
+                        $shippingAddress['depo_id']  = $depot->pickuppoint_id;
+                        $shippingAddress['depo']  = $depot->pickuppoint_name_ldesc;
+                        $shippingAddress['delivery_center']  = $depot->pickuppoint_name_sdesc;
+                    }
+                    if ($request->latitude || $request->longitude) {
+                        $shippingAddress['lat_lang'] = $request->latitude . ',' . $request->longitude;
+                    }
+                    $combinedOrder->shipping_address = json_encode($shippingAddress);
+                    $combinedOrder->save();
+                    $order->shipping_address = $combinedOrder->shipping_address;
+                    $order->save();
+                    $order->refresh();
+                    return ['status' => true];
+                }
+            }
+            else if($request->update_type ==  'edit-add-info'){
+                $order->additional_info = $request->additional_info;
+                $order->save();
+                $order->refresh();
+                return ['status' => true];
+            }
+            else if($request->update_type == 'add-prescription'){
+                $file_id = (new AizUploadController)->customUpload($request->doc);
+                $order_details = $order->orderDetails;
+                foreach($order_details as $key => $order_detail){
+                    $order_detail->file_id = $file_id;
+                    $order_detail->save();
+                    // if($order_detail->product_id == $request->product_id){
+                    //     if($order_detail->variation == $request->variant){
+                    //         $order_detail->file_id = $file_id;
+                    //         $order_detail->save();
+                    //         break;
+                    //     }
+                    // }
+                }                
+                flash("Prescription Added Succeefully")->success();
+                return back();
+            }
+        }
     }
 
     /**
@@ -681,6 +972,165 @@ class OrderController extends Controller
             return response()->json(['status' => 0, 'message' => 'Order not found!']);
         }
         return response()->json(['status' => 0, 'message' => 'Some error found!']);
+    }
+
+    public function post_order_on_mnp($combined_order = null,$cartItems = [],$shipping_address = null,$request = null){
+        try{
+            
+            $jwtToken = get_token_post_mnp();
+            
+            if($jwtToken != null){
+                
+                // $canDelivered = true;
+                $address = '';
+                $mnp_depo = '';
+                
+                if ($shipping_address != null) {
+                    // $location = json_decode($order->shipping_info);
+                    // if(isset($location->deliverDate)){
+                    //     $deliveryDate = \Carbon\Carbon::parse($location->deliverDate)->startOfDay();
+                    //     $currentDate = \Carbon\Carbon::today();
+                    //     $daysDifference = $currentDate->diffInDays($deliveryDate);
+                    //     if($daysDifference >= 2){
+                    //         $canDelivered = false;
+                    //     }
+                    //     else{
+                    //         $canDelivered = true;
+                    //     }
+                    // }
+                    // else{
+                    //     $canDelivered = true;
+                    // }
+
+                    $address = $shipping_address['address'].', '.$shipping_address['city'].', '.$shipping_address['state'].', '.$shipping_address['country'];
+                    $mnp_depo = $shipping_address['depo_id'];
+                }
+
+                $order_products = [];
+    
+                $sub_total = 0.0;
+                $tax = 0.0;
+                $shipping = 0.0;
+                $net_total = 0.0;
+                foreach ($cartItems as $item) {
+                    $product = Product::find($item['product_id']);
+                    $product_stock = ProductStock::where('product_id',$item['product_id'])->where('variant',$item['variation'])->first();
+                    $product_qty = (int) ($item['quantity'] ?? '1');
+                    $product_unit_price = cart_product_price($item, $product, false, false);
+                    $product_price = $product_unit_price * $product_qty;
+                    $product_unit_discount = cart_product_discount($item, $product);
+                    $product_discount = $product_unit_discount * $product_qty;
+                    $sub_total += $product_price;
+                    $tax += cart_product_tax($item, $product, false) * $product_qty;
+                    $shipping += $item['shipping_cost'];
+                    $order_products[] = [
+                        "sku"=> $product_stock->sku,
+                        "prodID"=> $product_stock->sku,
+                        "prodName"=> $product->name,
+                        "buName"=> "",
+                        "pspPrice"=> $product_unit_price,
+                        "units"=> $product_qty,
+                        "freeUnits"=> 0,
+                        "amount"=> $product_price,
+                        "discount"=> $product_discount,
+                        "priceOn"=> "",
+                        "discountPer"=> $product_unit_discount,
+                        "prodGroupID"=> ""
+                    ];
+                }
+
+                $user = Auth::user();
+                $carts = Cart::where('user_id', $user->id)->get();
+                $prodIds = $carts->pluck('product_id');
+                $prodDivIds = Product::whereIn('id',$prodIds)->pluck('division_id');
+                $divCharges = Division::whereIn('id',$prodDivIds)->pluck('delivery_charges')->toArray();
+                if(count($divCharges) > 1){
+                    $shipping = max($divCharges);
+                }
+                else{
+                    $shipping = $divCharges[0];
+                }
+                dd($abs);
+
+                $net_total = $sub_total + $tax + $shipping;
+                $payload = [
+                    // "distributor"=> $mnp_depo,
+                    "distributor"=> '309',
+                    "orderNumber"=> " ". $combined_order->id ." ",
+                    "orderDate"=> $combined_order->created_at->format('Y-m-d\TH:i:s'),
+                    "orderTrackingNo"=> "",
+                    "callID"=> 0,
+                    "patientID"=> "",
+                    "patientName"=> $shipping_address['name'],
+                    "primaryMobileNumber"=> $shipping_address['phone'],
+                    "secondaryMobileNumber"=> "",
+                    "cnicNo"=> "",
+                    "emailID"=> $shipping_address['email'],
+                    "address"=> $address,
+                    "cityID"=> 0,
+                    "cityName"=> $shipping_address['city'],
+                    "pspTerritoryName"=> "",
+                    "territoryName"=> "",
+                    "netAmount"=> $net_total,
+                    "status"=> 0,
+                    "orderNature"=> "",
+                    "doctorID"=> 0,
+                    "doctorName"=> "",
+                    "pspRef"=> "",
+                    "clinicName"=> "",
+                    "division"=> "",
+                    "userEntry"=> "",
+                    "comments"=> "",
+                    "pspTerritoryID"=> "",
+                    "requiredBy"=> "2024-10-11T13:09:00",
+                    "programCode"=> "",
+                    "prescription_tag"=> "N",
+                    "delivery_charges"=> 0,
+                    "orderDetails"=> $order_products,
+                ];
+                
+                $jsonData = json_encode($payload, JSON_UNESCAPED_UNICODE);
+                
+              
+                // dd($payload,$jsonData);
+
+                $curl = curl_init();
+                curl_setopt_array($curl, array(
+                    CURLOPT_URL => 'https://mnpapps-dev-pspapi.azurewebsites.net/api/Orders/PushOrder',
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_ENCODING => '',
+                    CURLOPT_MAXREDIRS => 10,
+                    CURLOPT_TIMEOUT => 0,
+                    CURLOPT_FOLLOWLOCATION => true,
+                    CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
+                    CURLOPT_CUSTOMREQUEST => 'POST',
+                    CURLOPT_POSTFIELDS => $jsonData,
+                    CURLOPT_HTTPHEADER => array(
+                        'Authorization: Bearer '. $jwtToken,
+                        'Accept: application/json',
+                        'Content-Type: application/json'
+                    ),
+                ));
+                $response = curl_exec($curl);
+                curl_close($curl);
+
+                
+                $apiResponse = json_decode($response, true);
+                if ($apiResponse && isset($apiResponse['Order_ID'])) {
+                    $mnpId = $apiResponse['Order_ID'];
+                    $combined_order->update([
+                        "mnp_response" => $apiResponse,
+                        'mnp_id' => $mnpId,
+                    ]);
+                }
+                else{
+                }
+            }
+        }
+        catch(\Exception $e){
+            return $e->getMessage();
+        }
+    
     }
 
 }

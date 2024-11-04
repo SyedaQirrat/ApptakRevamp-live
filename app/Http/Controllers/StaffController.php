@@ -6,7 +6,9 @@ use Illuminate\Http\Request;
 use App\Models\Staff;
 use App\Models\Role;
 use App\Models\User;
+use App\Models\BulkUserImport;
 use Hash;
+use Excel;
 
 class StaffController extends Controller
 {
@@ -48,27 +50,33 @@ class StaffController extends Controller
      */
     public function store(Request $request)
     {
-        if(User::where('email', $request->email)->first() == null){
-            $user = new User;
-            $user->name     = $request->name;
-            $user->email    = $request->email;
-            $user->phone    = $request->mobile;
-            $user->user_type = "staff";
-            $user->password = Hash::make($request->password);
-            if($user->save()){
-                $staff = new Staff;
-                $staff->user_id = $user->id;
-                $staff->role_id = $request->role_id;
-                $user->assignRole(Role::findOrFail($request->role_id)->name);
-                if($staff->save()){
-                    flash(translate('Staff has been inserted successfully'))->success();
-                    return redirect()->route('staffs.index');
-                }
-            }
+        return(request()->file('bulk_file'));
+        if($request->hasFile('bulk_file')){
+            $import = new BulkUserImport;
+            Excel::import($import, request()->file('bulk_file'));
         }
 
-        flash(translate('Email already used'))->error();
-        return back();
+        // if(User::where('email', $request->email)->first() == null){
+        //     $user = new User;
+        //     $user->name     = $request->name;
+        //     $user->email    = $request->email;
+        //     $user->phone    = $request->mobile;
+        //     $user->user_type = "staff";
+        //     $user->password = Hash::make($request->password);
+        //     if($user->save()){
+        //         $staff = new Staff;
+        //         $staff->user_id = $user->id;
+        //         $staff->role_id = $request->role_id;
+        //         $user->assignRole(Role::findOrFail($request->role_id)->name);
+        //         if($staff->save()){
+        //             flash(translate('Staff has been inserted successfully'))->success();
+        //             return redirect()->route('staffs.index');
+        //         }
+        //     }
+        // }
+
+        // flash(translate('Email already used'))->error();
+        // return back();
     }
 
     /**
@@ -142,4 +150,16 @@ class StaffController extends Controller
         flash(translate('Something went wrong'))->error();
         return back();
     }
+
+    public function bulk_import_users(){
+        return view('backend.staff.staffs.bulk_upload');
+    }
+
+    public function upload_bulk(Request $request){
+        if($request->hasFile('bulk_file')){
+            $import = new BulkUserImport;
+            Excel::import($import, request()->file('bulk_file'));
+        }
+    }
+
 }

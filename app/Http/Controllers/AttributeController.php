@@ -75,14 +75,12 @@ class AttributeController extends Controller
      * @param  int  $id
      * @return \Illuminate\Http\Response
      */
-    public function show($id)
+    public function show($id, Request $request)
     {
-        $data['attribute'] = Attribute::findOrFail($id);
-        $data['all_attribute_values'] = AttributeValue::with('attribute')->where('attribute_id', $id)->get();
-
-        // echo '<pre>';print_r($data['all_attribute_values']);die;
-
-        return view("backend.product.attribute.attribute_value.index", $data);
+        $attribute = Attribute::findOrFail($id);
+        $all_attribute_values = AttributeValue::with('attribute')->where('attribute_id', $id);
+        $all_attribute_values = $all_attribute_values->paginate(20);
+        return view("backend.product.attribute.attribute_value.index",compact('attribute', 'all_attribute_values'));
     }
 
     /**

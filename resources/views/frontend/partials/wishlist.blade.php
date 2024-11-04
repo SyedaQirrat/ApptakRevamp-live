@@ -1,11 +1,11 @@
-<a href="{{ route('wishlists.index') }}" class="d-flex align-items-center text-reset">
-    <i class="la la-heart la-2x opacity-80"></i>
-    <span class="flex-grow-1 ml-1">
+<a href="{{ route('wishlists.index') }}" class="d-flex flex-column align-items-center text-reset">
+    <div class="position-relative">
+        <i class="la la-heart la-2x opacity-80"></i>
         @if(Auth::check())
-            <span class="badge badge-primary badge-inline badge-pill">{{ count(Auth::user()->wishlists)}}</span>
+            <span class="position-absolute top-0 left-100 translate-middle badge badge-primary badge-inline badge-pill">{{ count(Auth::user()->wishlists)}}</span>
         @else
-            <span class="badge badge-primary badge-inline badge-pill">0</span>
+            <span class="position-absolute top-0 left-100 translate-middle badge badge-primary badge-inline badge-pill">0</span>
         @endif
-        <span class="nav-box-text d-none d-xl-block opacity-70">{{translate('Wishlist')}}</span>
-    </span>
+    </div>
+    <span class="nav-box-text d-none d-xl-block opacity-70 mt-1">{{translate('Wishlist')}}</span>
 </a>

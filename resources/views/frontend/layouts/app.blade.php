@@ -53,12 +53,12 @@
     <link href="https://fonts.googleapis.com/css?family=Open+Sans:300,300i,400,400i,600,600i,700,700i,800,800i&display=swap" rel="stylesheet">
 
     <!-- CSS Files -->
-    <link rel="stylesheet" href="{{ asset('assets/css/vendors.css') }}">
+    <link rel="stylesheet" href="{{ asset('public/assets/css/vendors.css') }}">
     @if (\App\Models\Language::where('code', Session::get('locale', Config::get('app.locale')))->first()->rtl == 1)
-    <link rel="stylesheet" href="{{ asset('assets/css/bootstrap-rtl.min.css') }}">
+    <link rel="stylesheet" href="{{ asset('public/assets/css/bootstrap-rtl.min.css') }}">
     @endif
-    <link rel="stylesheet" href="{{ asset('assets/css/aiz-core.css') }}">
-    <link rel="stylesheet" href="{{ asset('assets/css/custom-style.css?v=1.1') }}">
+    <link rel="stylesheet" href="{{ asset('public/assets/css/aiz-core.css') }}">
+    <link rel="stylesheet" href="{{ asset('public/assets/css/custom-style.css?v=1.1') }}">
 
     <script>
         var AIZ = AIZ || {};
@@ -306,10 +306,15 @@
     @yield('modal')
 
     <!-- SCRIPTS -->
-    <script src="{{ asset('assets/js/vendors.js') }}"></script>
-    <script src="{{ asset('assets/js/aiz-core.js') }}"></script>
 
-
+    {{-- <script src="{{ asset('public/assets/js/jquery.min.js') }}"></script>
+    <script src="{{ asset('public/assets/js/popper.min.js') }}"></script>
+    <script src="{{ asset('public/assets/js/bootstrap.min.js') }}"></script>
+    <script src="{{ asset('public/assets/js/metismenu.min.js') }}"></script>
+    <script src="{{ asset('public/assets/js/slick.min.js') }}"></script>
+    <script src="{{ asset('public/assets/js/lazysizes.min.js') }}"></script> --}}
+    <script src="{{ asset('public/assets/js/vendors.js') }}"></script>
+    <script src="{{ asset('public/assets/js/aiz-core.js') }}"></script>
 
     @if (get_setting('facebook_chat') == 1)
         <script type="text/javascript">
@@ -343,6 +348,7 @@
     </script>
 
     <script>
+        var searchRequest = null;
 
         $(document).ready(function() {
             $('.category-nav-element').each(function(i, el) {
@@ -393,12 +399,17 @@
 
         function search(){
             var searchKey = $('#search').val();
-            if(searchKey.length > 0){
+            if(searchKey.length > 2){
                 $('body').addClass("typed-search-box-shown");
-
                 $('.typed-search-box').removeClass('d-none');
                 $('.search-preloader').removeClass('d-none');
-                $.post('{{ route('search.ajax') }}', { _token: AIZ.data.csrf, search:searchKey}, function(data){
+                
+                if (searchRequest !== null) {
+                    searchRequest.abort();
+                }
+                let url = '{{ route('search.ajax',['search'=>':srch']) }}';
+                url = url.replace(':srch',searchKey,url);
+                searchRequest = $.get(url, function(data){
                     if(data == '0'){
                         // $('.typed-search-box').addClass('d-none');
                         $('#search-content').html(null);
@@ -414,6 +425,7 @@
                 });
             }
             else {
+                $('#search-content').html(null);
                 $('.typed-search-box').addClass('d-none');
                 $('body').removeClass("typed-search-box-shown");
             }
@@ -541,10 +553,7 @@
         }
 
         function addToCart(){
-            @if (Auth::check() && Auth::user()->user_type != 'customer')
-                AIZ.plugins.notify('warning', "{{ translate('Please Login as a customer to add products to the Cart.') }}");
-                return false;
-            @endif
+          
             if(checkAddToCartValidity()) {
                 $('#addToCart').modal();
                 $('.c-preloader').show();
@@ -605,6 +614,5 @@
                 }
             });
         </script>
-        </body>
-
-        </html>
+    </body>
+</html>

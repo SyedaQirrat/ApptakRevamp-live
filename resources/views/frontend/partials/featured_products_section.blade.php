@@ -1,6 +1,6 @@
 @php
-    $featured_products = Cache::remember('featured_products', 3600, function () {
-        return filter_products(\App\Models\Product::where('published', 1)->where('featured', '1'))->latest()->limit(12)->get();
+    $featured_products = Cache::remember('featured_products', 300, function () {
+        return filter_products(\App\Models\Product::where('published', 1)->where('thumbnail_img','!=',null)->inRandomOrder()->where('featured', '1'))->latest()->limit(12)->get();
     });
 @endphp
 

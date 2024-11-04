@@ -1,27 +1,27 @@
 <style>
-@media (min-width:1024px) {
-        .logo-main{
-        padding-left: 6em;
+    @media (min-width:1024px) {
+            .logo-main{
+            padding-left: 6em;
+        }
+        
     }
-    
-}
 
-.new-hover svg path
-{
-    transition: all .5s ease-in;
-}
+    .new-hover svg path
+    {
+        transition: all .5s ease-in;
+    }
 
-.new-hover:hover svg path
- {
-    fill:#0056A4;
-    cursor: pointer;
-}
-.new-class{
-    transition: all .5s ease-in ;
-}
-.new-class:hover{
-    color: #0056A4 !important;
-}
+    .new-hover:hover svg path
+    {
+        fill:#0056A4;
+        cursor: pointer;
+    }
+    .new-class{
+        transition: all .5s ease-in ;
+    }
+    .new-class:hover{
+        color: #0056A4 !important;
+    }
 
 </style>
 @if(get_setting('topbar_banner') != null)
@@ -34,26 +34,28 @@
     </button>
 </div>
 @endif
-<div class="top-navbar bg-white z-1035 h-35px h-sm-auto">
+{{--
+    <div class="top-navbar bg-white z-1035 h-35px h-sm-auto">
         <div class="container">
             <div class="row">
                 <div class="col-12 text-right">
                     <ul class="list-inline mb-0 h-100 d-flex justify-content-sm-end justify-content-center align-items-center">
-                                                    <!-- Become a Seller -->
+                        <!-- Become a Seller -->
                         <li class="list-inline-item mr-0 pl-0 py-2">
                             <a href="{{ route('shops.create') }}" class="text-dark fs-12 pr-3 d-inline-block border-width-2 border-right">Become a Seller !</a>
                         </li>
-                            <!-- Seller Login -->
+                        <!-- Seller Login -->
                         <li class="list-inline-item mr-0 pl-0 py-2">
                         
                             <a href="{{ route('user.login') }}" class="text-dark fs-12 pl-3 d-inline-block">Login to Seller</a>
                         </li>
-                            <!-- Helpline -->
+                        <!-- Helpline -->
                     </ul>
                 </div>
             </div>
         </div>
-    </div>
+</div>
+--}}
 <!-- Top Bar -->
 <div class="top-navbar text-white border-bottom border-soft-secondary z-1035 h-35px h-sm-auto py-2">
     <div class="container">
@@ -289,9 +291,7 @@
                                     <button class="btn px-2" type="button"><i class="la la-2x la-long-arrow-left"></i></button>
                                 </div>
                                 <div class="input-group">
-                                    <input type="text" class="border-0 border-lg form-control" id="search" name="keyword" @isset($query)
-                                        value="{{ $query }}"
-                                    @endisset placeholder="{{translate('I am shopping for...')}}" autocomplete="off">
+                                    <input type="text" class="border-0 border-lg form-control" id="search" name="keyword" @isset($query) value="{{ $query }}" @endisset placeholder="{{translate('I am shopping for...')}}" autocomplete="off">
                                     <div class="input-group-append d-none d-lg-block">
                                         <button class="btn btn-primary" type="submit">
                                             <i class="la la-search la-flip-horizontal fs-18"></i>
@@ -302,7 +302,11 @@
                         </form>
                         <div class="typed-search-box stop-propagation document-click-d-none d-none bg-white rounded shadow-lg position-absolute left-0 top-100 w-100" style="min-height: 200px">
                             <div class="search-preloader absolute-top-center">
-                                <div class="dot-loader"><div></div><div></div><div></div></div>
+                                <div class="dot-loader">
+                                    <div></div>
+                                    <div></div>
+                                    <div></div>
+                                </div>
                             </div>
                             <div class="search-nothing d-none p-3 text-center fs-16">
 
@@ -314,7 +318,7 @@
                     </div>
                 </div>
 
-                <div class="d-none d-lg-none ml-3 mr-0">
+                <div class="d-none d-lg-none ml-4 mr-0">
                     <div class="nav-search-box">
                         <a href="#" class="nav-box-link">
                             <i class="la la-search la-flip-horizontal d-inline-block nav-box-icon"></i>
@@ -322,19 +326,19 @@
                     </div>
                 </div>
 
-                <div class="d-none d-lg-block ml-3 mr-0">
+                <div class="d-none d-lg-block ml-4 mr-0">
                     <div class="" id="compare">
                         @include('frontend.partials.compare')
                     </div>
                 </div>
-
-                <div class="d-none d-lg-block ml-3 mr-0">
+                @if(Auth::user() != null)
+                <div class="d-none d-lg-block ml-4 mr-0">
                     <div class="" id="wishlist">
                         @include('frontend.partials.wishlist')
                     </div>
                 </div>
-
-                <div class="d-none d-lg-block  align-self-stretch ml-3 mr-0" data-hover="dropdown">
+                 @endif
+                <div class="d-none d-lg-block ml-4 mr-0" data-hover="dropdown">
                     <div class="nav-cart-box dropdown h-100" id="cart_items">
                         @include('frontend.partials.cart')
                     </div>

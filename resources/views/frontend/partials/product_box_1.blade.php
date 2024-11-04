@@ -11,8 +11,8 @@
         @endphp
         <a href="{{ $product_url }}" class="d-block">
             <img
-                class="img-fit lazyload mx-auto h-140px h-md-210px"
-                src="{{ static_asset('assets/img/placeholder.jpg') }}"
+                class="img-fit mx-auto h-140px h-md-210px"
+                src="{{ uploaded_asset($product->thumbnail_img) }}"
                 data-src="{{ uploaded_asset($product->thumbnail_img) }}"
                 alt="{{  $product->getTranslation('name')  }}"
                 onerror="this.onerror=null;this.src='{{ static_asset('assets/img/placeholder.jpg') }}';"

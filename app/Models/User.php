@@ -10,7 +10,8 @@ use App\Models\Cart;
 use App\Notifications\EmailVerificationNotification;
 use Spatie\Permission\Traits\HasRoles;
 
-class User extends Authenticatable implements MustVerifyEmail
+// class User extends Authenticatable implements MustVerifyEmail
+class User extends Authenticatable 
 {
     use Notifiable, HasApiTokens, HasRoles;
 

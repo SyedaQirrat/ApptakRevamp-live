@@ -72,13 +72,14 @@ class RegisterController extends Controller
      * @param  array  $data
      * @return \App\Models\User
      */
-    protected function create(array $data)
-    {
+    protected function create(array $data){
+
         if (filter_var($data['email'], FILTER_VALIDATE_EMAIL)) {
             $user = User::create([
                 'name' => $data['name'],
                 'email' => $data['email'],
                 'password' => Hash::make($data['password']),
+                'verification_code' => rand(100000, 999999)
             ]);
         }
         else {
@@ -90,10 +91,11 @@ class RegisterController extends Controller
                     'verification_code' => rand(100000, 999999)
                 ]);
 
-                $otpController = new OTPVerificationController();
-                $otpController->send_code($user);
             }
         }
+        
+        $otpController = new OTPVerificationController();
+        $otpController->send_code($user);
         
         if(session('temp_user_id') != null){
             Cart::where('temp_user_id', session('temp_user_id'))
@@ -136,34 +138,35 @@ class RegisterController extends Controller
 
         $this->guard()->login($user);
 
-        if($user->email != null){
-            if(BusinessSetting::where('type', 'email_verification')->first()->value != 1){
-                $user->email_verified_at = date('Y-m-d H:m:s');
-                $user->save();
-                flash(translate('Registration successful.'))->success();
-            }
-            else {
-                try {
-                    $user->sendEmailVerificationNotification();
-                    flash(translate('Registration successful. Please verify your email.'))->success();
-                } catch (\Throwable $th) {
-                    $user->delete();
-                    flash(translate('Registration failed. Please try again later.'))->error();
-                }
-            }
-        }
+        // if($user->email != null){
+        //     if(BusinessSetting::where('type', 'email_verification')->first()->value != 1){
+        //         $user->email_verified_at = date('Y-m-d H:m:s');
+        //         $user->save();
+        //         flash(translate('Registration successful.'))->success();
+        //     }
+        //     else {
+        //         try {
+        //             $user->sendEmailVerificationNotification();
+        //             flash(translate('Registration successful. Please verify your email.'))->success();
+        //         } catch (\Throwable $th) {
+        //             $user->delete();
+        //             flash(translate('Registration failed. Please try again later.'))->error();
+        //         }
+        //     }
+        // }
 
-        return $this->registered($request, $user)
-            ?: redirect($this->redirectPath());
+        return $this->registered($request, $user) ?: redirect($this->redirectPath());
     }
 
     protected function registered(Request $request, $user)
     {
-        if ($user->email == null) {
+        if ($user->email == null || $user->email_verified_at == null) {
             return redirect()->route('verification');
-        }elseif(session('link') != null){
+        }
+        elseif(session('link') != null){
             return redirect(session('link'));
-        }else {
+        }
+        else {
             return redirect()->route('home');
         }
     }

@@ -22,8 +22,8 @@ class NewsletterController extends Controller
         return view('backend.marketing.newsletters.index', compact('users', 'subscribers'));
     }
 
-    public function send(Request $request)
-    {
+    public function send(Request $request){
+        return $request->all();
         if (env('MAIL_USERNAME') != null) {
             //sends newsletter to selected users
         	if ($request->has('user_emails')) {
@@ -74,11 +74,12 @@ class NewsletterController extends Controller
 
         try {
             Mail::to($request->email)->queue(new EmailManager($array));
+            flash(translate('An email has been sent.'))->success();
+            return back();
         } catch (\Exception $e) {
-            dd($e);
+            \Log::error($e->getMessage());
+            flash(translate($e->getMessage()))->error();
+            return back();
         }
-
-        flash(translate('An email has been sent.'))->success();
-        return back();
     }
 }

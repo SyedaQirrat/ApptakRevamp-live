@@ -51,11 +51,11 @@
                                 <div class="flex-grow-1">
                                     <select name="user_id" class="form-control form-control-sm aiz-selectpicker pos-customer" data-live-search="true" onchange="getShippingAddress()">
                                         <option value="">{{translate('Walk In Customer')}}</option>
-                                        @foreach (\App\Models\Customer::all() as $key => $customer)
-                                            @if ($customer->user)
-                                                <option value="{{ $customer->user->id }}" data-contact="{{ $customer->user->email }}">{{ $customer->user->name }}</option>
-                                            @endif
-                                        @endforeach
+                                        @foreach (\App\Models\User::where('user_type','customer')->get() as $key => $customer)
+                                            <option value="{{ $customer->id }}" data-contact="{{ $customer->email }}">
+                                                {{ $customer->name }}
+                                            </option>
+									    @endforeach
                                     </select>
                                 </div>
                                 <button type="button" class="btn btn-icon btn-soft-dark ml-3" data-target="#new-customer" data-toggle="modal">
@@ -202,7 +202,7 @@
 @section('modal')
     <!-- Address Modal -->
     <div id="new-customer" class="modal fade" role="dialog">
-        <div class="modal-dialog modal-dialog-centered modal-dialog-zoom" role="document">
+        <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-zoom" role="document">
             <div class="modal-content">
                 <div class="modal-header bord-btm">
                     <h4 class="modal-title h6">{{translate('Shipping Address')}}</h4>
@@ -222,7 +222,7 @@
 
     <!-- new address modal -->
     <div id="new-address-modal" class="modal fade" role="dialog">
-        <div class="modal-dialog modal-dialog-centered modal-dialog-zoom" role="document">
+        <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-zoom" role="document">
             <div class="modal-content">
                 <div class="modal-header bord-btm">
                     <h4 class="modal-title h6">{{translate('Shipping Address')}}</h4>
@@ -232,48 +232,109 @@
                 	@csrf
                     <div class="modal-body">
                         <input type="hidden" name="customer_id" id="set_customer_id" value="">
-                        <div class="form-group">
-                            <div class=" row">
-                                <label class="col-sm-2 control-label" for="address">{{translate('Address')}}</label>
-                                <div class="col-sm-10">
-                                    <textarea placeholder="{{translate('Address')}}" id="address" name="address" class="form-control" required></textarea>
-                                </div>
+                        <div class="row">
+                            <div class="col-md-2">
+                                <label>{{ translate('Address')}}</label>
+                            </div>
+                            <div class="col-md-10">
+                                <textarea class="form-control mb-3" placeholder="{{ translate('Your Address')}}" rows="2" name="address" required></textarea>
                             </div>
                         </div>
-                        <div class="form-group">
-                            <div class=" row">
-                                <label class="col-sm-2 control-label" for="email">{{translate('Country')}}</label>
-                                <div class="col-sm-10">
-                                    <select name="country" id="country" class="form-control aiz-selectpicker" required data-placeholder="{{translate('Select country')}}">
-                                        @foreach (\App\Models\Country::where('status',1)->get() as $key => $country)
-                                            <option value="{{ $country->name }}">{{ $country->name }}</option>
+                        <div class="row">
+                            <div class="col-md-2">
+                                <label>{{ translate('Country')}}</label>
+                            </div>
+                            <div class="col-md-10">
+                                <div class="mb-3">
+                                    <select class="form-control aiz-selectpicker" data-live-search="true" data-placeholder="{{ translate('Select your country') }}" name="country_id" required>
+                                        <option value="">{{ translate('Select your country') }}</option>
+                                        @foreach (\App\Models\Country::where('code' , 'PK')->get() as $key => $country)
+                                            <option value="{{ $country->id }}">{{ $country->name }}</option>
                                         @endforeach
                                     </select>
                                 </div>
                             </div>
                         </div>
-                        <div class="form-group">
-                            <div class=" row">
-                                <label class="col-sm-2 control-label" for="city">{{translate('City')}}</label>
-                                <div class="col-sm-10">
-                                    <input type="text" placeholder="{{translate('City')}}" id="city" name="city" class="form-control" required>
-                                </div>
+
+                        <div class="row">
+                            <div class="col-md-2">
+                                <label>{{ translate('Province')}}</label>
+                            </div>
+                            <div class="col-md-10">
+                                <select class="form-control mb-3 aiz-selectpicker" data-live-search="true" name="state_id" required>
+
+                                </select>
                             </div>
                         </div>
-                        <div class="form-group">
-                            <div class=" row">
-                                <label class="col-sm-2 control-label" for="postal_code">{{translate('Postal code')}}</label>
-                                <div class="col-sm-10">
-                                    <input type="number" min="0" placeholder="{{translate('Postal code')}}" id="postal_code" name="postal_code" class="form-control" required>
-                                </div>
+
+                        <div class="row">
+                            <div class="col-md-2">
+                                <label>{{ translate('City')}}</label>
+                            </div>
+                            <div class="col-md-10">
+                                <select class="form-control mb-3 aiz-selectpicker" data-live-search="true" name="city_id" required>
+
+                                </select>
                             </div>
                         </div>
-                        <div class="form-group">
-                            <div class=" row">
-                                <label class="col-sm-2 control-label" for="phone">{{translate('Phone')}}</label>
-                                <div class="col-sm-10">
-                                    <input type="number" min="0" placeholder="{{translate('Phone')}}" id="phone" name="phone" class="form-control" required>
+                        <div class="row">
+                            <div class="col-md-2">
+                                <label>{{ translate('Area')}}</label>
+                            </div>
+                            <div class="col-md-10">
+                                <select class="form-control mb-3 aiz-selectpicker" data-live-search="true" name="area_id" required>
+
+                                </select>
+                            </div>
+                        </div>
+
+                        @if (get_setting('google_map') == 1)
+                            <div class="row">
+                                <input id="searchInput" class="controls" type="text" placeholder="{{translate('Enter a location')}}">
+                                <div id="map"></div>
+                                <ul id="geoData">
+                                    <li style="display: none;">Full Address: <span id="location"></span></li>
+                                    <li style="display: none;">Postal Code: <span id="postal_code"></span></li>
+                                    <li style="display: none;">Country: <span id="country"></span></li>
+                                    <li style="display: none;">Latitude: <span id="lat"></span></li>
+                                    <li style="display: none;">Longitude: <span id="lon"></span></li>
+                                </ul>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-2" id="">
+                                    <label for="exampleInputuname">Longitude</label>
                                 </div>
+                                <div class="col-md-10" id="">
+                                    <input type="text" class="form-control mb-3" id="longitude" name="longitude" readonly="">
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-2" id="">
+                                    <label for="exampleInputuname">Latitude</label>
+                                </div>
+                                <div class="col-md-10" id="">
+                                    <input type="text" class="form-control mb-3" id="latitude" name="latitude" readonly="">
+                                </div>
+                            </div>
+                        @endif
+
+                        <div class="row">
+                            <div class="col-md-2">
+                                <label>{{ translate('Postal code')}}</label>
+                            </div>
+                            <div class="col-md-10">
+                                <input type="text" class="form-control mb-3" placeholder="{{ translate('Your Postal Code')}}" name="postal_code" value="" maxlength="5" required>
+
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-2">
+                                <label>{{ translate('Phone')}}</label>
+                            </div>
+                            <div class="col-md-10">
+                                <input type="text" id="phnumss" class="form-control mb-3 phnumss" placeholder="{{ translate('3245235235')}}" name="phone" value="" pattern="^\+923[0-9]{9}$" maxlength="15" required>
+                                <p style="font-size:14px"><small>Follow Pattern: +923211234567</small>
                             </div>
                         </div>
                     </div>
@@ -435,19 +496,24 @@
         }
 
         function submitOrder(payment_type){
-            var user_id = $('select[name=user_id]').val();
-            var name = $('input[name=name]').val();
-            var email = $('input[name=email]').val();
-            var address = $('textarea[name=address]').val();
-            var country = $('select[name=country]').val();
-            var city = $('input[name=city]').val();
-            var postal_code = $('input[name=postal_code]').val();
-            var phone = $('input[name=phone]').val();
-            var shipping = $('input[name=shipping]:checked').val();
-            var discount = $('input[name=discount]').val();
-            var address = $('input[name=address_id]:checked').val();
+            var user_id = $('select[name="user_id"]').val();
+            var name = $('input[name="name"]').val();
+            var email = $('input[name="email"]').val();
+            var address = $('textarea[name="address"]').val();
+            var country = $('select[name="country_id"]').val();
+            var state = $('select[name="state_id"]').val();
+            var city = $('select[name="city_id"]').val();
+            var area = $('select[name="area_id"]').val();
+            var postal_code = $('input[name="postal_code"]').val();
+            var phone = $('input[name="phone"]').val();
+            var shipping = $('input[name="shipping"]:checked').val();
+            var discount = $('input[name="discount"]').val();
+            var address_id = $('input[name="address_id"]:checked').val();
+            if(address_id != null && address_id != ''){
+                address = address_id;
+            }
 
-            $.post('{{ route('pos.order_place') }}',{_token:'{{ csrf_token() }}', user_id:user_id, name:name, email:email, address:address, country:country, city:city, postal_code:postal_code, phone:phone, shipping_address:address, payment_type:payment_type, shipping:shipping, discount:discount}, function(data){
+            $.post('{{ route('pos.order_place') }}',{_token:'{{ csrf_token() }}', user_id:user_id, name:name, email:email, address:address, country:country, state:state, city:city, area:area, postal_code:postal_code, phone:phone, shipping_address:address, payment_type:payment_type, shipping:shipping, discount:discount}, function(data){
                 if(data == 1){
                     AIZ.plugins.notify('success', '{{ translate('Order Completed Successfully.') }}');
                     location.reload();
@@ -457,5 +523,114 @@
                 }
             });
         }
+        
+        $(document).on('show.bs.modal','.modal',function(e){
+            var input = document.querySelector(".phnumss");
+            if(input != null){
+                var iti = intlTelInput(input, {
+                    separateDialCode: true,
+                    initialCountry: "PK",
+                    utilsScript: "{{ static_asset('assets/js/intlTelutils.js') }}?1590403638580",
+                    onlyCountries: @php echo json_encode(\App\Models\Country::where('status', 1)->pluck('code')->toArray()) @endphp,
+                    customPlaceholder: function(selectedCountryPlaceholder, selectedCountryData) {
+                        if(selectedCountryData.iso2 == 'pk'){
+                            return "3xxxxxxxxx";
+                        }
+                        return selectedCountryPlaceholder;
+                    }
+                });
+
+                var country = iti.getSelectedCountryData();
+                $('input[name=country_code]').val(country.dialCode);
+
+                input.addEventListener("countrychange", function(e) {
+                    // var currentMask = e.currentTarget.placeholder;
+
+                    var country = iti.getSelectedCountryData();
+                    $('input[name=country_code]').val(country.dialCode);
+
+                });
+            }
+        });
+
+        //address
+        $(document).on('change', '[name=country_id]', function() {
+            var country_id = $(this).val();
+            get_states(country_id);
+        });
+
+        $(document).on('change', '[name=state_id]', function() {
+            var state_id = $(this).val();
+            get_city(state_id);
+        });
+
+        $(document).on('change', '[name=city_id]', function() {
+            var city_id = $(this).val();
+            get_areas(city_id);
+        });
+
+        function get_states(country_id) {
+            $('[name="state"]').html("");
+            $.ajax({
+                headers: {
+                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+                },
+                url: "{{route('get-state')}}",
+                type: 'POST',
+                data: {
+                    country_id  : country_id
+                },
+                success: function (response) {
+                    var obj = JSON.parse(response);
+                    if(obj != '') {
+                        $('[name="state_id"]').html(obj);
+                        AIZ.plugins.bootstrapSelect('refresh');
+                    }
+                }
+            });
+        }
+
+        function get_city(state_id) {
+            $('[name="city"]').html("");
+            $.ajax({
+                headers: {
+                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+                },
+                url: "{{route('get-city')}}",
+                type: 'POST',
+                data: {
+                    state_id: state_id
+                },
+                success: function (response) {
+                    var obj = JSON.parse(response);
+                    if(obj != '') {
+                        $('[name="city_id"]').html(obj);
+                        AIZ.plugins.bootstrapSelect('refresh');
+                    }
+                }
+            });
+        }
+
+        function get_areas(city_id) {
+            $('[name="city"]').html("");
+            $.ajax({
+                headers: {
+                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+                },
+                url: "{{route('get-area')}}",
+                type: 'POST',
+                data: {
+                    city_id: city_id
+                },
+                success: function (response) {
+                    var obj = JSON.parse(response);
+                    if(obj != '') {
+                        $('[name="area_id"]').html(obj);
+                        AIZ.plugins.bootstrapSelect('refresh');
+                    }
+                }
+            });
+        }
+    
     </script>
 @endsection

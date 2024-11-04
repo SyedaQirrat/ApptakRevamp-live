@@ -48,14 +48,15 @@
                                         </div>
 
                                         @if (addon_is_activated('otp_system'))
-                                            <div class="form-group phone-form-group mb-1">
-                                                <input type="tel" id="phone-code" class="form-control{{ $errors->has('phone') ? ' is-invalid' : '' }}" value="{{ old('phone') }}" placeholder="" name="phone" autocomplete="off"  maxlength="15" required>
+                                            <div class="form-group phone-form-group mb-1 d-none">
+                                                <label><b>Phone:</b></label>
+                                                <input type="tel" id="phone-code" class="form-control{{ $errors->has('phone') ? ' is-invalid' : '' }}" value="{{ old('phone') }}" placeholder="" name="phone" autocomplete="off"  maxlength="15">
                                             </div>
 
                                             <input type="hidden" name="country_code" value="">
 
-                                            <div class="form-group email-form-group mb-1 d-none">
-                                                
+                                            <div class="form-group email-form-group mb-1">
+                                                <label><b>Email:</b></label>
                                                 <input type="email" class="form-control {{ $errors->has('email') ? ' is-invalid' : '' }}" value="{{ old('email') }}" placeholder="{{  translate('Email') }}" name="email"  autocomplete="off"  maxlength="40" required>
                                                 @if ($errors->has('email'))
                                                     <span class="invalid-feedback" role="alert">
@@ -65,7 +66,7 @@
                                             </div>
 
                                             <div class="form-group text-right">
-                                                <button class="btn btn-link p-0 opacity-50 text-reset" type="button" onclick="toggleEmailPhone(this)">{{ translate('Use Email Instead') }}</button>
+                                                <button class="btn btn-link p-0 opacity-50 text-reset" type="button" onclick="toggleEmailPhone(this)">{{ translate('Use Phone Instead') }}</button>
                                             </div>
                                         @else
                                             <div class="form-group">
@@ -107,9 +108,8 @@
                                         <div class="mb-3">
                                             <label class="aiz-checkbox">
                                                 <input type="checkbox" name="checkbox_example_1" required>
-                                                <span class="opacity-60">{{ translate("By creating an account, you agree to AppTak's Terms of Use and Privacy Policy.") }}</span>
-
-                                                <span class="aiz-square-check"></span>
+                                                <span class="opacity-60">{{ translate("By creating an account, you agree to AppTak's") }} <a href="#" class="d-inline-block btn-link">{{ translate("Terms of Use") }}</a> and <a href="#" class="d-inline-block btn-link">{{translate("Privacy Policy")}}</a> .</span>
+                                                <span class="aiz-square-check mt-1"></span>
                                             </label>
                                         </div>
 
@@ -117,42 +117,7 @@
                                             <button type="submit" class="btn btn-primary btn-block fw-600">Create An Account</button>
                                         </div>
                                     </form>
-                                    @if(get_setting('google_login') == 1 || get_setting('facebook_login') == 1 || get_setting('twitter_login') == 1 || get_setting('apple_login') == 1)
-                                        <div class="separator mb-3">
-                                            <span class="bg-white px-3 opacity-60">{{ translate('Or Join With')}}</span>
-                                        </div>
-                                        <ul class="list-inline social colored text-center mb-5">
-                                            @if (get_setting('facebook_login') == 1)
-                                                <li class="list-inline-item">
-                                                    <a href="{{ route('social.login', ['provider' => 'facebook']) }}" class="facebook">
-                                                        <i class="lab la-facebook-f"></i>
-                                                    </a>
-                                                </li>
-                                            @endif
-                                            @if(get_setting('google_login') == 1)
-                                                <li class="list-inline-item">
-                                                    <a href="{{ route('social.login', ['provider' => 'google']) }}" class="google">
-                                                        <i class="lab la-google"></i>
-                                                    </a>
-                                                </li>
-                                            @endif
-                                            @if (get_setting('twitter_login') == 1)
-                                                <li class="list-inline-item">
-                                                    <a href="{{ route('social.login', ['provider' => 'twitter']) }}" class="twitter">
-                                                        <i class="lab la-twitter"></i>
-                                                    </a>
-                                                </li>
-                                            @endif
-                                            @if (get_setting('apple_login') == 1)
-                                                <li class="list-inline-item">
-                                                    <a href="{{ route('social.login', ['provider' => 'apple']) }}"
-                                                        class="apple">
-                                                        <i class="lab la-apple"></i>
-                                                    </a>
-                                                </li>
-                                            @endif
-                                        </ul>
-                                    @endif
+                                 
                                 </div>
                                 <div class="text-center">
                                     <p class="text-muted mb-0">{{ translate('Already have an account?')}}</p>
@@ -197,7 +162,7 @@
         });
         @endif
 
-        var isPhoneShown = true,
+        var isPhoneShown = false,
             countryData = window.intlTelInputGlobals.getCountryData(),
             input = document.querySelector("#phone-code");
 
@@ -235,12 +200,18 @@
             if(isPhoneShown){
                 $('.phone-form-group').addClass('d-none');
                 $('.email-form-group').removeClass('d-none');
+                $('input[name="phone"]').prop('required',false);
+                $('input[name="email"]').prop('required',true);
+                $('input[name="phone"]').val('');
                 isPhoneShown = false;
                 $(el).html('{{ translate('Use Phone Instead') }}');
             }
             else{
                 $('.phone-form-group').removeClass('d-none');
                 $('.email-form-group').addClass('d-none');
+                $('input[name="phone"]').prop('required',true);
+                $('input[name="email"]').prop('required',false);
+                $('input[name="email"]').val('');
                 isPhoneShown = true;
                 $(el).html('{{ translate('Use Email Instead') }}');
             }

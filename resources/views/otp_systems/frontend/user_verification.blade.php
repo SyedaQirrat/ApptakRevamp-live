@@ -8,10 +8,14 @@
                     <div class="card">
                         <div class="text-center pt-5">
                             <h1 class="h2 fw-600">
-                                {{translate('Phone Verification')}}
+                                {{translate('Verification')}}
                             </h1>
                             <p>Verification code has been sent. Please wait a few minutes.</p>
-                            <a href="{{ route('verification.phone.resend') }}" class="btn btn-link">{{translate('Resend Code')}}</a>
+                            @if(isset($verify_type) && isset($new_email))
+                                <a href="{{ route('verification.otp.resend',['verify_type'=>$verify_type,'new_email'=>$new_email]) }}" class="btn btn-link">{{translate('Resend Code')}}</a>
+                            @else
+                                <a href="{{ route('verification.otp.resend') }}" class="btn btn-link">{{translate('Resend Code')}}</a>
+                            @endif
                         </div>
                         <div class="px-5 py-lg-5">
                             <div class="row align-items-center">
@@ -21,6 +25,10 @@
                                         <div class="form-group">
                                             <div class="input-group input-group--style-1">
                                                 <input type="text" class="form-control" name="verification_code">
+                                                @if(isset($verify_type) && isset($new_email))
+                                                    <input type="hidden" name="verify_type" value="{{$verify_type ?? ''}}">
+                                                    <input type="hidden" name="new_email" value="{{$new_email ?? ''}}">
+                                                @endif
                                             </div>
                                         </div>
                                         <button type="submit" class="btn btn-primary btn-block">{{ translate('Verify') }}</button>

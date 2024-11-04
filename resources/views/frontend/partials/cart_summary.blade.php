@@ -73,8 +73,7 @@
                     $subtotal = 0;
                     $tax = 0;
                     $shipping = 0;
-                    $product_shipping_cost = 0;
-                    $shipping_region = $shipping_info['city'];
+                    $product_shipping_cost = 0;                 
                 @endphp
                 @foreach ($carts as $key => $cartItem)
                     @php
@@ -107,7 +106,6 @@
         </table>
         <input type="hidden" id="sub_total" value="{{ $subtotal }}">
         <table class="table">
-
             <tfoot>
                 <tr class="cart-subtotal">
                     <th>{{ translate('Subtotal') }}</th>

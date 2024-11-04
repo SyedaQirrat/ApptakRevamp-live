@@ -1,6 +1,7 @@
 <?php
 use App\Http\Controllers\AddressController;
 use App\Http\Controllers\AizUploadController;
+use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\VerificationController;
 use App\Http\Controllers\BlogController;
@@ -59,12 +60,43 @@ use Illuminate\Support\Facades\Log;
  */
 
 Route::get('test' , function (){
-    $order = \App\Models\Order::find(1);
-    $data['order'] = $order;
-    $pdf = PDF::loadView('emails.newinvoice', ['order' => $data] );
+    try{
+        // Initialize a cURL session
+        $curl = curl_init();
 
-    return $pdf->download('emailpdf.pdf');
-});
+        // Set the URL for the cURL request
+        $url = "http://180.149.214.69/salezman";
+
+        // Set the cURL options
+        curl_setopt($curl, CURLOPT_URL, $url);
+        curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);  // Return the response as a string
+
+        // Execute the cURL request
+        $response = curl_exec($curl);
+
+        // Check for any errors
+        if ($response === false) {
+            $error = curl_error($curl);
+            echo "cURL Error: $error";
+        } else {
+            // Display the response
+            echo "Response: $response";
+        }
+
+        // Close the cURL session
+        curl_close($curl);
+
+        return 'Process Done';
+    }
+    catch (\Exception $e){
+        return $e->getMessage();
+    }
+    // $order = \App\Models\Order::find(1);
+    // $data['order'] = $order;
+    // $pdf = PDF::loadView('emails.newinvoice', ['order' => $data] );
+
+    // return $pdf::download('emailpdf.pdf');
+})->name('ipwhitelist');
 
     Route::get('import', [\App\Http\Controllers\ImportController::class,'import']);
     Route::get('product/import', [\App\Http\Controllers\ImportController::class,'product_import']);
@@ -112,8 +144,10 @@ Route::controller(AizUploadController::class)->group(function () {
     Route::get('/aiz-uploader/download/{id}', 'attachment_download')->name('download_attachment');
 });
 
-Auth::routes(['verify' => true]);
+// Auth::routes(['verify' => true]);
+Auth::routes(['verify' => false]);
 
+Route::post('/password/email',[\App\Http\Controllers\Auth\ForgotPasswordController::class,'sendResetLinkEmail'])->middleware('throttle:5,1')->name('password.email');
 // Login
 Route::controller(LoginController::class)->group(function () {
     Route::get('/logout', 'logout');
@@ -125,7 +159,7 @@ Route::controller(LoginController::class)->group(function () {
 });
 
 Route::controller(VerificationController::class)->group(function () {
-    Route::get('/email/resend', 'resend')->name('verification.resend');
+    Route::get('/email/resend', 'resend')->middleware('throttle:5,1')->name('verification.resend');
     Route::get('/verification-confirmation/{code}', 'verification_confirmation')->name('email.verification.confirmation');
 });
 
@@ -134,10 +168,13 @@ Route::controller(HomeController::class)->group(function () {
     Route::post('/password/reset/email/submit', 'reset_password_with_code')->name('password.update');
     Route::get('/users/login', 'login')->name('user.login');
     Route::get('/users/registration', 'registration')->name('user.registration');
+    Route::get('/users/password/forget', 'forgetpassword')->name('user.forgetpassword');
     Route::post('/users/login/cart', 'cart_login')->name('cart.login.submit');
+    Route::post('/contact-us', 'contactus')->name('contactus');
+
     // Route::get('/new-page', 'new_page')->name('new_page');
     //Home Page
-    Route::get('/', 'index')->name('home');
+    Route::get('/', 'index')->middleware('visitor')->name('home');
 
     Route::post('/home/section/featured', 'load_featured_section')->name('home.section.featured');
     Route::post('/home/section/best_selling', 'load_best_selling_section')->name('home.section.best_selling');
@@ -148,18 +185,18 @@ Route::controller(HomeController::class)->group(function () {
     Route::post('/category/nav-element-list', 'get_category_items')->name('category.elements');
 
     //Flash Deal Details Page
-    Route::get('/flash-deals', 'all_flash_deals')->name('flash-deals');
-    Route::get('/flash-deal/{slug}', 'flash_deal_details')->name('flash-deal-details');
+    Route::get('/flash-deals', 'all_flash_deals')->middleware('visitor')->name('flash-deals');
+    Route::get('/flash-deal/{slug}', 'flash_deal_details')->middleware('visitor')->name('flash-deal-details');
 
-    Route::get('/product/{slug}', 'product')->name('product');
+    Route::get('/product/{slug}', 'product')->middleware('visitor')->name('product');
     Route::post('/product/variant_price', 'variant_price')->name('products.variant_price');
-    Route::get('/shop/{slug}', 'shop')->name('shop.visit');
+    Route::get('/shop/{slug}', 'shop')->middleware('visitor')->name('shop.visit');
     Route::get('/shop/{slug}/{type}', 'filter_shop')->name('shop.visit.type');
 
     Route::get('/customer-packages', 'premium_package_index')->name('customer_packages_list_show');
 
-    Route::get('/brands', 'all_brands')->name('brands.all');
-    Route::get('/categories', 'all_categories')->name('categories.all');
+    Route::get('/brands', 'all_brands')->middleware('visitor')->name('brands.all');
+    Route::get('/categories', 'all_categories')->middleware('visitor')->name('categories.all');
     Route::get('/sellers', 'all_seller')->name('sellers');
     Route::get('/coupons', 'all_coupons')->name('coupons.all');
     Route::get('/inhouse', 'inhouse_products')->name('inhouse.all');
@@ -199,7 +236,7 @@ Route::controller(CustomerProductController::class)->group(function () {
 Route::controller(SearchController::class)->group(function () {
     Route::get('/search', 'index')->name('search');
     Route::get('/search?keyword={search}', 'index')->name('suggestion.search');
-    Route::post('/ajax-search', 'ajax_search')->name('search.ajax');
+    Route::get('/ajax-search/{search}', 'ajax_search')->name('search.ajax');
     Route::get('/category/{category_slug}', 'listingByCategory')->name('products.category');
     Route::get('/parent-category/{category_slug}', 'listingByParentCategory')->name('products.parent.category');
     Route::get('/brand/{brand_slug}', 'listingByBrand')->name('products.brand');
@@ -257,21 +294,22 @@ Route::controller(CompareController::class)->group(function () {
 // Subscribe
 Route::resource('subscribers', SubscriberController::class);
 
-Route::group(['middleware' => ['user', 'verified', 'unbanned']], function() {
+Route::group(['middleware' => ['user', 'unbanned']], function() {
 
     Route::controller(HomeController::class)->group(function () {
         Route::get('/dashboard', 'dashboard')->name('dashboard');
         Route::get('/profile', 'profile')->name('profile');
         Route::post('/new-user-verification', 'new_verify')->name('user.new.verify');
         Route::post('/new-user-email', 'update_email')->name('user.change.email');
-        Route::post('/user/update-profile', 'userProfileUpdate')->name('user.profile.update')->secure();
+        Route::post('/new-user-phone', 'update_phone')->name('user.change.phone');
+        Route::post('/user/update-profile', 'userProfileUpdate')->name('user.profile.update');
     });
 
     Route::get('/all-notifications', [NotificationController::class, 'index'])->name('all-notifications');
 
 });
 
-Route::group(['middleware' => ['customer', 'verified', 'unbanned']], function() {
+Route::group(['middleware' => ['customer','unbanned']], function() {
 
     // Checkout Routs
     Route::group(['prefix' => 'checkout'], function() {
@@ -286,6 +324,7 @@ Route::group(['middleware' => ['customer', 'verified', 'unbanned']], function() 
             Route::get('/payment-select', 'get_payment_info')->name('checkout.payment_info');
             Route::post('/apply_coupon_code', 'apply_coupon_code')->name('checkout.apply_coupon_code');
             Route::post('/remove_coupon_code', 'remove_coupon_code')->name('checkout.remove_coupon_code');
+            Route::post('/guest-customer-info-check', 'guestCustomerInfoCheck')->name('guest_customer_info_check');
             //Club point
             Route::post('/apply-club-point', 'apply_club_point')->name('checkout.apply_club_point');
             Route::post('/remove-club-point', 'remove_club_point')->name('checkout.remove_club_point');
@@ -353,9 +392,9 @@ Route::group(['middleware' => ['auth']], function() {
     //Address
     Route::resource('addresses', AddressController::class);
     Route::controller(AddressController::class)->group(function () {
-        Route::post('/get-states', 'getStates')->name('get-state');
-        Route::post('/get-cities', 'getCities')->name('get-city');
-        Route::post('/get-areas', 'getAreas')->name('get-area');
+        Route::post('/get-states', 'getStates')->name('get-state')->withoutMiddleware(['auth']);
+        Route::post('/get-cities', 'getCities')->name('get-city')->withoutMiddleware(['auth']);
+        Route::post('/get-areas', 'getAreas')->name('get-area')->withoutMiddleware(['auth']);
         Route::post('/addresses/update/{id}', 'update')->name('addresses.update');
         Route::get('/addresses/destroy/{id}', 'destroy')->name('addresses.destroy');
         Route::get('/addresses/set_default/{id}', 'set_default')->name('addresses.set_default');
@@ -442,7 +481,7 @@ Route::get('/payku/callback/{id}', [PaykuController::class, 'callback'])->name('
 //Blog Section
 Route::controller(BlogController::class)->group(function () {
     Route::get('/blog', 'all_blog')->name('blog');
-    Route::get('/blog/{slug}', 'blog_details')->name('blog.details');
+    Route::get('/principal/{slug}', 'blog_details')->name('blog.details');
 });
 
 Route::controller(PageController::class)->group(function () {
@@ -451,6 +490,41 @@ Route::controller(PageController::class)->group(function () {
 
     //Custom page
     Route::get('/{slug}', 'show_custom_page')->name('custom-pages.show_custom_page');
+});
+
+Route::get('/ip-url-hit', function(){
+    return 'works';
+    try{
+        // Initialize a cURL session
+        $curl = curl_init();
+
+        // Set the URL for the cURL request
+        $url = "http://43.231.62.110:8888";
+
+        // Set the cURL options
+        curl_setopt($curl, CURLOPT_URL, $url);
+        curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);  // Return the response as a string
+
+        // Execute the cURL request
+        $response = curl_exec($curl);
+
+        // Check for any errors
+        if ($response === false) {
+            $error = curl_error($curl);
+            echo "cURL Error: $error";
+        } else {
+            // Display the response
+            echo "Response: $response";
+        }
+
+        // Close the cURL session
+        curl_close($curl);
+
+        return 'Process Done';
+    }
+    catch (\Exception $e){
+        return $e->getMessage();
+    }
 });
 
 //Route::get('import/{filename}', function($filename){

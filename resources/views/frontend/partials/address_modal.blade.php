@@ -132,7 +132,7 @@
                                 <label>{{ translate('Phone')}}</label>
                             </div>
                             <div class="col-md-10">
-                                <input type="text" id="phnum" oninput="validatePhoneInput(this)" class="form-control mb-3" placeholder="{{ translate('+92 ')}}" name="phone" value="" pattern="^\+923[0-9]{9}$" maxlength="15" required>
+                                <input type="text" id="phnumss" class="form-control mb-3 phnumss" placeholder="{{ translate('3245235235')}}" name="phone" value="" pattern="^\+923[0-9]{9}$" maxlength="15" required>
                                 <p style="font-size:14px"><small>Follow Pattern: +923211234567</small>
                             </div>
                         </div>
@@ -173,9 +173,104 @@
         });
     });
     </script>
+    
     <script type="text/javascript">
+        // var countryData = window.intlTelInputGlobals.getCountryData();
+        var input = document.querySelector("#phone-code");
+        
+        // for (var i = 0; i < countryData.length; i++) {
+        //     var country = countryData[i];
+        //     if(country.iso2 == 'bd'){
+        //         country.dialCode = '88';
+        //     }
+        // }
+        if(input != null){
+            var iti = intlTelInput(input, {
+                separateDialCode: true,
+                initialCountry: "PK",
+                utilsScript: "{{ static_asset('assets/js/intlTelutils.js') }}?1590403638580",
+                onlyCountries: @php echo json_encode(\App\Models\Country::where('status', 1)->pluck('code')->toArray()) @endphp,
+                customPlaceholder: function(selectedCountryPlaceholder, selectedCountryData) {
+                    if(selectedCountryData.iso2 == 'pk'){
+                        return "3xxxxxxxxx";
+                    }
+                    return selectedCountryPlaceholder;
+                }
+            });
+
+            var country = iti.getSelectedCountryData();
+            $('input[name=country_code]').val(country.dialCode);
+
+            input.addEventListener("countrychange", function(e) {
+                // var currentMask = e.currentTarget.placeholder;
+
+                var country = iti.getSelectedCountryData();
+                $('input[name=country_code]').val(country.dialCode);
+
+            });
+        }
+    </script>
+    <script type="text/javascript">
+        function submitShippingInfoForm(el) {
+            var email = $("input[name='email']").val();
+            var phone = $("input[name='country_code']").val()+$("input[name='phone']").val();
+            $.ajax({
+                headers: {
+                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+                },
+                url: "{{route('guest_customer_info_check')}}",
+                type: 'POST',
+                data: {
+                    email : email,
+                    phone : phone
+                },
+                success: function (response) {
+                    if(response ==  1){
+                        $('#login_modal').modal();
+                        AIZ.plugins.notify('warning', '{{ translate('You already have an account with this information. Please Login first.') }}');
+                    }
+                    else{
+                        $('#shipping_info_form').submit();
+                    }
+                }
+            });
+        }
+
         function add_new_address(){
             $('#new-address-modal').modal('show');
+            // var countryData = window.intlTelInputGlobals.getCountryData();
+            var input = document.querySelector(".phnumss");
+            
+            // for (var i = 0; i < countryData.length; i++) {
+            //     var country = countryData[i];
+            //     if(country.iso2 == 'bd'){
+            //         country.dialCode = '88';
+            //     }
+            // }
+
+            var iti = intlTelInput(input, {
+                separateDialCode: true,
+                initialCountry: "PK",
+                utilsScript: "{{ static_asset('assets/js/intlTelutils.js') }}?1590403638580",
+                onlyCountries: @php echo json_encode(\App\Models\Country::where('status', 1)->pluck('code')->toArray()) @endphp,
+                customPlaceholder: function(selectedCountryPlaceholder, selectedCountryData) {
+                    if(selectedCountryData.iso2 == 'pk'){
+                        return "3xxxxxxxxx";
+                    }
+                    return selectedCountryPlaceholder;
+                }
+            });
+
+            var country = iti.getSelectedCountryData();
+            $('input[name=country_code]').val(country.dialCode);
+
+            input.addEventListener("countrychange", function(e) {
+                // var currentMask = e.currentTarget.placeholder;
+
+                var country = iti.getSelectedCountryData();
+                $('input[name=country_code]').val(country.dialCode);
+
+            });
         }
 
         function edit_address(address) {
@@ -192,6 +287,29 @@
                     $('#edit_modal_body').html(response.html);
                     $('#edit-address-modal').modal('show');
                     AIZ.plugins.bootstrapSelect('refresh');
+
+                    var input = document.querySelector(".phnumss");
+                    var iti = intlTelInput(input, {
+                        separateDialCode: true,
+                        initialCountry: "PK",
+                        utilsScript: "{{ static_asset('assets/js/intlTelutils.js') }}?1590403638580",
+                        onlyCountries: @php echo json_encode(\App\Models\Country::where('status', 1)->pluck('code')->toArray()) @endphp,
+                        customPlaceholder: function(selectedCountryPlaceholder, selectedCountryData) {
+                            if(selectedCountryData.iso2 == 'pk'){
+                                return "3xxxxxxxxx";
+                            }
+                            return selectedCountryPlaceholder;
+                        }
+                    });
+
+                    var country = iti.getSelectedCountryData();
+                    $('input[name=country_code]').val(country.dialCode);
+
+                    input.addEventListener("countrychange", function(e) {
+                        // var currentMask = e.currentTarget.placeholder;
+                        var country = iti.getSelectedCountryData();
+                        $('input[name=country_code]').val(country.dialCode);
+                    });
 
                     @if (get_setting('google_map') == 1)
                         var lat     = -33.8688;

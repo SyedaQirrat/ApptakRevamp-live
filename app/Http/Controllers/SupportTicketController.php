@@ -58,24 +58,39 @@ class SupportTicketController extends Controller
      */
     public function store(Request $request)
     {
-        //dd();
-        $ticket = new Ticket;
-        $ticket->code = max(100000, (Ticket::latest()->first() != null ? Ticket::latest()->first()->code + 1 : 0)).date('s');
-        $ticket->user_id = Auth::user()->id;
-        $ticket->subject = $request->subject;
-        $ticket->details = $request->details;
-        $ticket->files = $request->attachments;
-
-        if($ticket->save()){
-            $this->send_support_mail_to_admin($ticket);
-            flash(translate('Ticket has been sent successfully'))->success();
-            return redirect()->route('support_ticket.index');
+        ini_set('max_execution_time', 300);
+        ini_set("memory_limit","512M");
+        try{
+            $previousTicket = Ticket::latest()->first();
+            $ticket = new Ticket;
+            $ticket->code = max(100000, $previousTicket != null ? $previousTicket->code + 1 : 0).date('s');
+            $ticket->user_id = Auth::user()->id;
+            $ticket->subject = $request->subject;
+            $ticket->details = $request->details;
+            $ticket->files = $request->attachments;
+            
+            if($ticket->save()){
+                try{
+                    $this->send_support_mail_to_admin($ticket);
+                }
+                catch(\Exception $e){
+                    \Log::error('Error while sending email to admin');
+                    \Log::error($e->getMessage());
+                }
+                flash(translate('Ticket has been sent successfully'))->success();
+                return redirect()->route('support_ticket.index');
+            }
+            else{
+                flash(translate('Something went wrong'))->error();
+                return back();
+            }
         }
-        else{
+        catch(\Exception $e){
+            \Log::error('Error while Creating Ticket');
+            \Log::error($e->getMessage());
             flash(translate('Something went wrong'))->error();
+            return back();
         }
-
-
     }
 
     public function send_support_mail_to_admin($ticket){
@@ -86,14 +101,12 @@ class SupportTicketController extends Controller
         $array['link'] = route('support_ticket.admin_show', encrypt($ticket->id));
         $array['sender'] = $ticket->user->name;
         $array['details'] = $ticket->details;
+        
+        $admin = User::where('user_type', 'admin')->first();
 
-        // dd($array);
-        // dd(User::where('user_type', 'admin')->first()->email);
         try {
-            Mail::to(User::where('user_type', 'admin')->first()->email)->queue(new SupportMailManager($array));
-        } catch (\Exception $e) {
-            // dd($e->getMessage());
-        }
+            Mail::to($admin->email)->send(new SupportMailManager($array));
+        } catch (\Exception $e) {}
     }
 
     public function send_support_reply_email_to_user($ticket, $tkt_reply){
@@ -106,9 +119,8 @@ class SupportTicketController extends Controller
         $array['details'] = $tkt_reply->reply;
 
         try {
-            Mail::to($ticket->user->email)->queue(new SupportMailManager($array));
+            Mail::to($ticket->user->email)->send(new SupportMailManager($array));
         } catch (\Exception $e) {
-            //dd($e->getMessage());
         }
     }
 

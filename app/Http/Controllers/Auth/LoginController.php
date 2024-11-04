@@ -266,7 +266,7 @@ class LoginController extends Controller
         }
 
         if (auth()->user()->user_type == 'admin' || auth()->user()->user_type == 'staff') {
-           // CoreComponentRepository::instantiateShopRepository();
+           CoreComponentRepository::instantiateShopRepository();
             return redirect()->route('admin.dashboard');
         } elseif (auth()->user()->user_type == 'seller') {
             return redirect()->route('seller.dashboard');
@@ -359,4 +359,9 @@ class LoginController extends Controller
     {
         $this->middleware('guest')->except(['logout', 'account_deletion']);
     }
+
+    // public function login(Request $request){
+    //     dd($request->all());
+    // }
+
 }

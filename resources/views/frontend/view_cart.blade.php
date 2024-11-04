@@ -103,13 +103,24 @@
             <div class="container">
 
                 @if ($carts && count($carts) > 0)
-                    <div class="row">
-                        <div class="col-xxl-8 col-xl-10 mx-auto pb-2">
-                            <button type="button" class="btn btn-primary" onclick="uploadPerscription(this)">Upload Perscription</button>
+                    @php
+                        $hasPrescribedItem = false;
+                        foreach ($carts as $key => $cartItem){
+                            $product = \App\Models\Product::find($cartItem['product_id']);
+                            if($product->prescription_needed){
+                                $hasPrescribedItem = true;
+                                break;
+                            }
+                        }
+                    @endphp
+                    @if($hasPrescribedItem)
+                        <div class="row">
+                            <div class="col-xxl-8 col-xl-10 mx-auto pb-2">
+                                <button type="button" class="btn btn-primary" onclick="uploadPerscription(this)">Upload Perscription</button>
+                            </div>
                         </div>
-                    </div>
+                    @endif
                     <div class="row">
-
                         <div class="col-xxl-8 col-xl-10 mx-auto">
                             <div class="shadow-sm bg-white p-3 p-lg-4 rounded ">
                                 <div class="mb-4">
@@ -118,7 +129,9 @@
                                         <tr>
                                             <th class="fw-600"><input type="checkbox" id="select-all-checkbox"></th>
                                             <th class="fw-600 " >{{ translate('Product') }}</th>
-                                            <th class="fw-600">{{ translate('Prescription') }}</th>
+                                            @if($hasPrescribedItem)
+                                                <th class="fw-600">{{ translate('Prescription') }}</th>
+                                            @endif
                                             <th class="fw-600">{{ translate('Price') }}</th>
                                             <th class="fw-600 " >{{ translate('Tax') }}</th>
                                             <th class="fw-600 " >{{ translate('Quantity') }}</th>
@@ -147,24 +160,25 @@
                                                     <input type="checkbox" @if($cartItem->file_id) checked disabled class="individual-checkbox" @else  class="individual-checkbox" @endif  name="selected_products[]" value="{{ $cartItem['id'] }}">
                                                     @endif
                                                 </td>
-
                                                 <td class="d-flex">
                                                     <span class="mr-2">
                                                         <img src="{{ uploaded_asset($product->thumbnail_img) }}" class="img-fit size-60px rounded" alt="{{ $product->getTranslation('name') }}">
                                                     </span>
-{{--                                                    <span class="fs-14 opacity-60">{{ $product_name_with_choice }}</span>--}}
-{{--                                                    @if($product->prescription_needed)--}}
-{{--                                                        <input type="file" name="aiz_files[{{ $cartItem->product_id }}]" accept="image/png, image/gif, image/jpeg" required />--}}
-{{--                                                    @endif--}}
+                                                    {{--                                                    <span class="fs-14 opacity-60">{{ $product_name_with_choice }}</span>--}}
+                                                    {{--                                                    @if($product->prescription_needed)--}}
+                                                    {{--                                                        <input type="file" name="aiz_files[{{ $cartItem->product_id }}]" accept="image/png, image/gif, image/jpeg" required />--}}
+                                                    {{--                                                    @endif--}}
                                                 </td>
-                                                <td class="imgzonetd"  >
-                                                    @if($product->prescription_needed)
-                                                    <span class="mr-2" onclick="prescriptionmodal(this)">
-                                                        <img  src="{{ uploaded_asset($cartItem->file_id) }}" class="img-fit size-60px rounded imgzone" alt="{{ $product->getTranslation('name') }}">
-                                                    </span>
+                                                @if($hasPrescribedItem)
+                                                    <td class="imgzonetd"  >
+                                                        @if($product->prescription_needed)
+                                                        <span class="mr-2" onclick="prescriptionmodal(this)">
+                                                            <img  src="{{ uploaded_asset($cartItem->file_id) }}" class="img-fit size-60px rounded imgzone" alt="{{ $product->getTranslation('name') }}">
+                                                        </span>
                                                         <span onclick="removeImage(this)" class="close-icon">&times;</span>
-                                                    @endif
-                                                </td>
+                                                        @endif
+                                                    </td>
+                                                @endif
                                                 <td>{{ cart_product_price($cartItem, $product, true, false) }}</td>
                                                 <td>{{ cart_product_tax($cartItem, $product) }}</td>
                                                 <td>
@@ -200,14 +214,20 @@
                                         </a>
                                     </div>
                                     <div class="col-md-6 text-center text-md-right">
-                                        @if (Auth::check())
-                                            <button type="submit" class="btn btn-primary fw-600">
-                                                {{ translate('Continue to Shipping') }}
-                                            </button>
-                                        @else
-                                            <button type="button" class="btn btn-primary fw-600"
-                                                    onclick="showCheckoutModal()">{{ translate('Continue to Shipping') }}</button>
-                                        @endif
+                                    @if (Auth::check())
+                                        <button type="submit" class="btn btn-primary fw-600">
+                                            {{ translate('Continue to Shipping') }}
+                                        </button>
+                                    @elseif (get_setting('guest_checkout_activation') == 1)
+                                        <button type="submit" class="btn btn-primary fw-600">
+                                            {{ translate('Continue to Shipping') }}
+                                        </button>
+                                    @else
+                                        <button type="button" class="btn btn-primary fw-600" onclick="showCheckoutModal()">
+                                            {{ translate('Continue to Shipping') }}
+                                        </button>
+                                    @endif
+
                                     </div>
                                 </div>
                             </div>

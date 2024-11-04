@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\BusinessSetting;
 use Closure;
 use Auth;
 
@@ -16,7 +17,7 @@ class IsCustomer
      */
     public function handle($request, Closure $next)
     {
-        if (Auth::check() && (Auth::user()->user_type == 'customer')) {
+        if ((Auth::check() && (Auth::user()->user_type == 'customer')) || BusinessSetting::where('type', 'guest_checkout_active')->first()->value == 1) {
             return $next($request);
         }
         else{

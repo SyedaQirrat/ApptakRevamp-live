@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Models\Search;
 use App\Models\Product;
 use App\Models\Category;
+use App\Models\Division;
 use App\Models\ParentCategory;
 use App\Models\Brand;
 use App\Models\Color;
@@ -16,9 +17,8 @@ use App\Utility\CategoryUtility;
 
 class SearchController extends Controller
 {
-    public function index(Request $request, $category_id = null, $brand_id = null, $parentcategories = false, $main_image =  null)
+    public function index(Request $request, $category_id = null, $brand_id = null, $parentcategories = false, $main_image =  null, $principal = false)
     {
-       // $category_id = 273;
         $query = $request->keyword;
         $sort_by = $request->sort_by;
         $min_price = $request->min_price;
@@ -31,9 +31,13 @@ class SearchController extends Controller
 
         $conditions = ['published' => 1];
 
-        if ($brand_id != null) {
+        if ($brand_id != null && !$principal) {
             $conditions = array_merge($conditions, ['brand_id' => $brand_id]);
-        } elseif ($request->brand != null) {
+        }
+        if($brand_id != null && $principal){
+            $conditions = array_merge($conditions, ['principle_id' => $brand_id]);
+        }
+        elseif ($request->brand != null) {
             $brand_id = (Brand::where('slug', $request->brand)->first() != null) ? Brand::where('slug', $request->brand)->first()->id : null;
             $conditions = array_merge($conditions, ['brand_id' => $brand_id]);
         }
@@ -43,14 +47,24 @@ class SearchController extends Controller
         // }
 
         $products = Product::where($conditions);
-        if ($category_id != null) {
-            $category_ids = CategoryUtility::children_ids($category_id);
-            $category_ids[] = $category_id;
-            $products->whereIn('category_id', $category_ids);
 
-            $attribute_ids = AttributeCategory::whereIn('category_id', $category_ids)->pluck('attribute_id')->toArray();
-            $attributes = Attribute::whereIn('id', $attribute_ids)->get();
-        } else {
+        if ($category_id != null) {
+            if($parentcategories){
+                $products->where('division_id', $category_id);
+            }
+            else{
+                $category_ids = [];
+                $category_ids[] = $category_id;
+                $ids = CategoryUtility::children_ids($category_id);                
+                if(!empty($ids)){
+                    array_push($category_ids, ...$ids);     
+                }
+                $products->whereIn('category_id', $category_ids);              
+            }
+            // $attribute_ids = AttributeCategory::whereIn('category_id', $category_ids)->pluck('attribute_id')->toArray();
+            // $attributes = Attribute::whereIn('id', $attribute_ids)->get();
+        } 
+        else {
             // if ($query != null) {
             //     foreach (explode(' ', trim($query)) as $word) {
             //         $ids = Category::where('name', 'like', '%'.$word.'%')->pluck('id')->toArray();
@@ -112,6 +126,12 @@ class SearchController extends Controller
             case 'price-desc':
                 $products->orderBy('unit_price', 'desc');
                 break;
+            case 'alpha-a-z':
+                $products->orderBy('name', 'asc');
+                break;
+            case 'alpha-z-a':
+                $products->orderBy('name', 'desc');
+                break;
             default:
                 $products->orderBy('id', 'desc');
                 break;
@@ -133,9 +153,11 @@ class SearchController extends Controller
                 }
             });
         }
-      //  $products = filter_products($products)->with('taxes')->paginate(12)->appends(request()->query());
-      $products = $products->paginate(12);
-        return view('frontend.product_listing', compact('products', 'query', 'category_id', 'parentcategories', 'brand_id', 'sort_by', 'seller_id', 'min_price', 'max_price', 'attributes', 'selected_attribute_values', 'colors', 'selected_color', 'main_image'));
+
+        $products_brands = Brand::whereIn('id',$products->pluck('brand_id'))->get();
+        //  $products = filter_products($products)->with('taxes')->paginate(12)->appends(request()->query());
+        $products = $products->paginate(12);
+        return view('frontend.product_listing', compact('products', 'products_brands','query', 'category_id', 'parentcategories', 'brand_id', 'sort_by', 'seller_id', 'min_price', 'max_price', 'attributes', 'selected_attribute_values', 'colors', 'selected_color', 'main_image','principal'));
     }
 
     public function listing(Request $request)
@@ -152,12 +174,12 @@ class SearchController extends Controller
         abort(404);
     }
 
-    public function listingByParentCategory(Request $request, $category_slug)
+    public function listingByParentCategory(Request $request, $slug)
     {
-        $parentcategory = ParentCategory::where('id', $category_slug)->first();
+        $parentcategory = Division::where('name', $slug)->first();
         if ($parentcategory != null) {
-            $catIds = json_decode($parentcategory->child_cat_ids);
-            return $this->index($request, $catIds[0], null, $catIds);
+            // $catIds = json_decode($parentcategory->child_cat_ids);
+            return $this->index($request, $parentcategory->id, null, true);
         }
         abort(404);
     }
@@ -172,40 +194,86 @@ class SearchController extends Controller
     }
 
     //Suggestional Search
-    public function ajax_search(Request $request)
+    public function ajax_search($search)
     {
-        $keywords = array();
-        $query = $request->search;
-        $products = Product::where('published', 1)->where('tags', 'like', '%' . $query . '%')->get();
-        foreach ($products as $key => $product) {
-            foreach (explode(',', $product->tags) as $key => $tag) {
-                if (stripos($tag, $query) !== false) {
-                    if (sizeof($keywords) > 5) {
-                        break;
-                    } else {
-                        if (!in_array(strtolower($tag), $keywords)) {
-                            array_push($keywords, strtolower($tag));
-                        }
-                    }
-                }
-            }
-        }
+        // $keywords = array();
+        
+        $query = $search;
+        
+        // $tagList = Product::where('published', 1)->where('tags', 'like', '%' . $query . '%')->limit(5)->pluck('tags');
+        
+        // foreach ($tagList as $key => $tags) {
+        //     foreach (explode(',', $tags) as $key => $tag) {
+        //         if (stripos($tag, $query) !== false) {
+        //             if (sizeof($keywords) > 5) {
+        //                 break;
+        //             } else {
+        //                 if (!in_array(strtolower($tag), $keywords)) {
+        //                     array_push($keywords, strtolower($tag));
+        //                 }
+        //             }
+        //         }
+        //     }
+        // }
 
-        $products_query = filter_products(Product::query());
+        // foreach ($tagList as $tags) {
+        //     $tagArray = explode(',', $tags);
+        //     foreach ($tagArray as $tag) {
+        //         if (stripos($tag, $query) !== false && sizeof($keywords) <= 5) {
+        //             $lowerTag = strtolower($tag);
+        //             if (!isset($keywords[$lowerTag])) {
+        //                 $keywords[$lowerTag] = true;
+        //             }
+        //         }
+        //     }
+        //     if (sizeof($keywords) > 5) {
+        //         break;
+        //     }
+        // }
+        // $keywords = array_keys($keywords);
 
-        $products_query = $products_query->where('published', 1)
+        // $products_query = filter_products(Product::query());
+
+        // $products_query = Product::where('published', 1)
+        //     ->where(function ($q) use ($query) {
+        //         foreach (explode(' ', trim($query)) as $word) {
+        //             $q->where('name', 'like', '%' . $word . '%')
+        //                 ->orWhere('tags', 'like', '%' . $word . '%')
+        //                 ->orWhereHas('product_translations', function ($q) use ($word) {
+        //                     $q->where('name', 'like', '%' . $word . '%');
+        //                 })
+        //                 ->orWhereHas('stocks', function ($q) use ($word) {
+        //                     $q->where('sku', 'like', '%' . $word . '%');
+        //                 });
+        //         }
+        //     }
+        // );
+
+        $products_query = Product::where('published', 1)
             ->where(function ($q) use ($query) {
-                foreach (explode(' ', trim($query)) as $word) {
-                    $q->where('name', 'like', '%' . $word . '%')
-                        ->orWhere('tags', 'like', '%' . $word . '%')
-                        ->orWhereHas('product_translations', function ($q) use ($word) {
-                            $q->where('name', 'like', '%' . $word . '%');
-                        })
-                        ->orWhereHas('stocks', function ($q) use ($word) {
-                            $q->where('sku', 'like', '%' . $word . '%');
-                        });
-                }
+                $words = explode(' ', trim($query));
+                $q->where(function ($q) use ($words) {
+                    foreach ($words as $word) {
+                        $q->orWhere('name', 'like', '%' . $word . '%');
+                    }
+                })
+                ->orWhere(function ($q) use ($words) {
+                    foreach ($words as $word) {
+                        $q->orWhere('tags', 'like', '%' . $word . '%');
+                    }
+                })
+                ->orWhereHas('product_translations', function ($q) use ($words) {
+                    foreach ($words as $word) {
+                        $q->orWhere('name', 'like', '%' . $word . '%');
+                    }
+                })
+                ->orWhereHas('stocks', function ($q) use ($words) {
+                    foreach ($words as $word) {
+                        $q->orWhere('sku', 'like', '%' . $word . '%');
+                    }
+                });
             });
+
         $case1 = $query . '%';
         $case2 = '%' . $query . '%';
 
@@ -214,14 +282,16 @@ class SearchController extends Controller
                 WHEN name LIKE '$case2' THEN 2
                 ELSE 3
                 END");
-        $products = $products_query->limit(3)->get();
 
-        $categories = Category::where('name', 'like', '%' . $query . '%')->get()->take(3);
+        $products = $products_query->limit(5)->get(); 
 
-        $shops = Shop::whereIn('user_id', verified_sellers_id())->where('name', 'like', '%' . $query . '%')->get()->take(3);
+        $categories = Category::where('name', 'like', '%' . $query . '%')->select('name','slug')->limit(5)->get();
 
-        if (sizeof($keywords) > 0 || sizeof($categories) > 0 || sizeof($products) > 0 || sizeof($shops) > 0) {
-            return view('frontend.partials.search_content', compact('products', 'categories', 'keywords', 'shops'));
+        // $shops = Shop::whereIn('user_id', verified_sellers_id())->where('name', 'like', '%' . $query . '%')->limit(3)->get();
+
+        // if (sizeof($keywords) > 0 || sizeof($categories) > 0 || sizeof($products) > 0 || sizeof($shops) > 0) {
+        if ($products->isNotEmpty() || $categories->isNotEmpty()) {
+            return view('frontend.partials.search_content', compact('products', 'categories'));
         }
         return '0';
     }

@@ -30,6 +30,9 @@ class PosController extends Controller
     public function index()
     {
         if (Auth::user()->user_type == 'admin' || Auth::user()->user_type == 'staff') {
+            Session::forget('posCart');
+            Session::forget('shippingAddress');
+            Session::forget('pos_discount');
             return view('pos.index');
         }
         else {
@@ -68,7 +71,7 @@ class PosController extends Controller
         if ($request->keyword != null) {
             $products = $products->where('name', 'like', '%'.$request->keyword.'%')->orWhere('barcode', $request->keyword)->orderBy('created_at', 'desc');
         }
-        $stocks = $products->paginate(16);
+        $stocks = $products->paginate(24);
         foreach ($stocks as $stock){
             $stock->thumbnail_image = ($stock->stock_image == null)  ? uploaded_asset($stock->thumbnail_img) : uploaded_asset($stock->stock_image);
         }
@@ -98,7 +101,7 @@ class PosController extends Controller
         $tax = 0;
         $data['variant'] = $request->variant;
 
-        if($request->variant != null && $product->variant_product){
+        if($request->variant != null){
             $product_stock = $product->stocks->where('variant', $request->variant)->first();
             $price = $product_stock->price;
             $quantity = $product_stock->qty;
@@ -158,18 +161,18 @@ class PosController extends Controller
                     if($cartItem['variant'] == $request->variant){
                         $foundInCart = true;
                         $product = Product::find($cartItem['id']);
-                        if($cartItem['variant'] != null && $product->variant_product){
+                        if($cartItem['variant'] != null){
                             $product_stock = $product->stocks->where('variant', $cartItem['variant'])->first();
                             $quantity = $product_stock->qty;
                             if($quantity >= $request->quantity){
                                 if($request->quantity >= $product->min_qty){
-                                    $cartItem['quantity'] = $request->quantity;
+                                    $cartItem['quantity'] += $request->quantity;
                                 }
                             }
                         }
                         elseif ($product->current_stock >= $request->quantity) {
                             if($request->quantity >= $product->min_qty){
-                                $cartItem['quantity'] = $request->quantity;
+                                $cartItem['quantity'] += $request->quantity;
                             }
                         }
                     }
@@ -189,7 +192,6 @@ class PosController extends Controller
 
         return view('pos.cart');
     }
-
 
     //updated the quantity for a cart item
     public function updateQuantity(Request $request)
@@ -237,18 +239,25 @@ class PosController extends Controller
     //Shipping Address for admin
     public function getShippingAddress(Request $request){
         $user_id = $request->id;
-        if($user_id == ''){
+        if($user_id == null || $user_id == ''){
             return view('pos.guest_shipping_address');
         }
         else{
-            return view('pos.shipping_address', compact('user_id'));
+            $order = Order::where('guest_id',$user_id)->first();
+            if($order != null){
+                $order_shipping_address = json_decode($order->shipping_address);
+                return view('pos.guest_shipping_address',compact('order_shipping_address'));
+            }
+            else{
+                return view('pos.shipping_address', compact('user_id'));
+            }
         }
     }
 
     //Shipping Address for seller
     public function getShippingAddressForSeller(Request $request){
         $user_id = $request->id;
-        if($user_id == ''){
+        if($user_id == null || $user_id == ''){
             return view('pos.frontend.seller.pos.guest_shipping_address');
         }
         else{
@@ -282,6 +291,7 @@ class PosController extends Controller
             $address = '';
             $country = '';
             $city = '';
+            $area = '';
             $postal_code = '';
             $phone = '';
 
@@ -291,21 +301,25 @@ class PosController extends Controller
                 $email              = $request->email;
                 $address            = $request->address;
                 $country            = $request->country;
+                $state              = $request->state;
                 $city               = $request->city;
+                $area               = $request->area;
                 $postal_code        = $request->postal_code;
                 $phone              = $request->phone;
             }
             else {
                 $order->user_id = $request->user_id;
-                $user           = User::findOrFail($request->user_id);
+                $user   = User::findOrFail($request->user_id);
                 $name   = $user->name;
                 $email  = $user->email;
 
                 if($request->shipping_address != null){
                     $address_data   = Address::findOrFail($request->shipping_address);
                     $address        = $address_data->address;
-                    $country        = $address_data->country;
-                    $city           = $address_data->city;
+                    $country        = $address_data->country->name;
+                    $state          = $address_data->state->name;
+                    $city           = $address_data->city->name;
+                    $area           = $address_data->area->name;
                     $postal_code    = $address_data->postal_code;
                     $phone          = $address_data->phone;
                 }
@@ -315,7 +329,9 @@ class PosController extends Controller
             $data['email']          = $email;
             $data['address']        = $address;
             $data['country']        = $country;
+            $data['state']          = $state;
             $data['city']           = $city;
+            $data['area']           = $area;
             $data['postal_code']    = $postal_code;
             $data['phone']          = $phone;
 
@@ -442,7 +458,7 @@ class PosController extends Controller
                 }
 
                 if($request->user_id != NULL){
-                    if (\App\Addon::where('unique_identifier', 'club_point')->first() != null && \App\Addon::where('unique_identifier', 'club_point')->first()->activated) {
+                    if (\App\Models\Addon::where('unique_identifier', 'club_point')->first() != null && \App\Models\Addon::where('unique_identifier', 'club_point')->first()->activated) {
                         $clubpointController = new ClubPointController;
                         $clubpointController->processClubPoints($order);
                     }
@@ -497,5 +513,161 @@ class PosController extends Controller
     {
         $pos_activation = BusinessSetting::where('type', 'pos_activation_for_seller')->first();
         return view('pos.pos_activation', compact('pos_activation'));
+    }
+
+    public function edit($id, Request $request)
+    {
+        $request->session()->forget('posCart');
+        $request->session()->forget('shippingAddress');
+        $order = Order::findOrFail($id);
+        
+        if(count($order->orderDetails) < 1){
+            flash(translate('No product found in this order'))->error();
+            return redirect()->back();
+        }
+        
+        foreach ($order->orderDetails as $orderDetail) {
+            // Prepare the data for the request
+            $data = [
+                'product_id' => $orderDetail->product_id,
+                'variant' => $orderDetail->variantion,
+                'quantity' => $orderDetail->quantity,
+                'price' => $orderDetail->price/ $orderDetail->quantity,
+                'tax' => $orderDetail->tax,
+                'shipping' => $orderDetail->shipping_cost,
+            ];
+        
+            $request->replace($data); // Injecting the data into the request object
+        
+            $this->updatePosCart($request); // Calling the method to update the posCart session
+        }
+        
+        $order_shipping_address = json_decode($order->shipping_address);
+        $request->session()->put('shippingAddress', $order_shipping_address);
+        $delivery_boys = User::where('city', $order_shipping_address->city)->where('user_type', 'delivery_boy')->get();
+        $order->viewed = 1;
+        $order->save();
+        $edit = true;
+
+        return view('pos.edit', compact('edit', 'order', 'order_shipping_address', 'delivery_boys'));
+    }
+
+    public function updatePosCart(Request $request)
+    {
+        $product = Product::find($request->product_id);
+
+        // Prepare the data you want to store in the session
+        $data = array();
+        $data['id'] = $product->id;
+        $data['variant'] = $request->variant;
+        $data['quantity'] = $request->quantity;
+        $data['price'] = $request->price;  // Assuming price is passed in the request
+        $data['tax'] = $request->tax;      // Assuming tax is passed in the request
+        $data['shipping'] = $request->shipping;  // Assuming shipping cost is passed in the request
+
+        // Check if the 'posCart' session exists
+        if($request->session()->has('posCart')){
+            $cart = collect();
+
+            // Iterate through existing items in the 'posCart'
+            foreach ($request->session()->get('posCart') as $key => $cartItem){
+                if($cartItem['id'] == $request->product_id){
+                    if($cartItem['variant'] == $request->variant){
+                        // Update the quantity or any other details if needed
+                        $cartItem['quantity'] = $request->quantity;
+                        $cartItem['price'] = $request->price;
+                        $cartItem['tax'] = $request->tax;
+                        $cartItem['shipping'] = $request->shipping;
+                    }
+                }
+                $cart->push($cartItem);
+            }
+
+            // If the item is not found in the cart, add it as a new item
+            if (!$cart->contains('id', $request->product_id)) {
+                $cart->push($data);
+            }
+
+            // Update the session with the new cart data
+            $request->session()->put('posCart', $cart);
+        } 
+        else {
+            // If 'posCart' doesn't exist, create a new session with the item
+            $cart = collect([$data]);
+            $request->session()->put('posCart', $cart);
+
+        }
+
+        return response()->json(['status' => 'success', 'message' => 'Cart updated successfully']);
+    }
+
+    public function update(Request $request)
+    {
+        // Find the order by ID
+    
+        $order = Order::findOrFail($request->order_id);
+
+
+        
+        // Update basic order details
+        $order->payment_type = $request->payment_type;
+
+        $order->shipping_address = json_encode([
+            'name' => $request->name,
+            'email' => $request->email,
+            'address' => $request->address,
+            'country' => $request->country,
+            'city' => $request->city,
+            'postal_code' => $request->postal_code,
+            'phone' => $request->phone,
+        ]);
+
+        // Update order details for each item in the cart
+        $subtotal = 0;
+        $tax = 0;
+        $shipping = 0;
+
+        foreach (Session::get('posCart') as $key => $cartItem) {
+            $orderDetail = OrderDetail::where('order_id', $order->id)
+                                    ->where('product_id', $cartItem['id'])
+                                    ->first();
+
+            if (!$orderDetail) {
+                $orderDetail = new OrderDetail;
+                $orderDetail->order_id = $order->id;
+                $orderDetail->product_id = $cartItem['id'];
+            }
+
+            $orderDetail->variation = $cartItem['variant'];
+            $orderDetail->price = $cartItem['price'] * $cartItem['quantity'];
+            $orderDetail->tax = $cartItem['tax'] * $cartItem['quantity'];
+            $orderDetail->quantity = $cartItem['quantity'];
+
+            $shipping_cost = isset($cartItem['shipping']) ? $cartItem['shipping'] : 0;
+            $orderDetail->shipping_cost = $shipping_cost;
+            $shipping += $shipping_cost;
+
+            $orderDetail->save();
+
+            $subtotal += $cartItem['price'] * $cartItem['quantity'];
+            $tax += $cartItem['tax'] * $cartItem['quantity'];
+        }
+
+        // Update the order's total price
+        $order->grand_total = $subtotal + $tax + $shipping;
+
+        if (Session::has('pos_discount')) {
+            $order->grand_total -= Session::get('pos_discount');
+            $order->coupon_discount = Session::get('pos_discount');
+        }
+
+        // Save the order
+        $order->save();
+
+        // Clear sessions
+        Session::forget('posCart');
+        Session::forget('pos_discount');
+
+        return 1;
     }
 }

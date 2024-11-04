@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Utility\PayfastUtility;
+use App\Mail\GuestAccountOpeningMailManager;
 use Illuminate\Http\Request;
 use App\Models\Category;
 use App\Models\Cart;
@@ -13,10 +14,16 @@ use App\Models\Address;
 use App\Models\Carrier;
 use App\Models\CombinedOrder;
 use App\Models\Product;
+use App\Models\Conversion;
+use App\Models\Division;
+use App\Models\User;
 use App\Utility\PayhereUtility;
+use Illuminate\Support\Facades\Validator;
 use App\Utility\NotificationUtility;
 use Session;
 use Auth;
+use Hash;
+use Mail;
 
 class CheckoutController extends Controller
 {
@@ -29,10 +36,32 @@ class CheckoutController extends Controller
     //check the selected payment gateway and redirect to that controller accordingly
     public function checkout(Request $request)
     {
+        // if guest checkout, create user
+        if(auth()->user() == null){
+            $guest_user = $this->createUser($request->session()->get('guest_shipping_info'));
+            if(gettype($guest_user) == "object"){
+                $errors = $guest_user;
+                flash(translate('Validation issue for guest info'))->warning();
+                return redirect()->back()->withErrors($errors);
+            }
+
+            if($guest_user == 0){
+                flash(translate('Please try again later.'))->warning();
+                return back();
+            }
+        }
+
+        if ($request->payment_option == null) {
+            flash(translate('There is no payment option is selected.'))->warning();
+            return back();
+        }
+        $user = auth()->user();
+        $carts = Cart::where('user_id', $user->id)->get();
+
         // Minumum order amount check
         if(get_setting('minimum_order_amount_check') == 1){
             $subtotal = 0;
-            foreach (Cart::where('user_id', Auth::user()->id)->get() as $key => $cartItem){
+            foreach ($carts as $key => $cartItem){
                 $product = Product::find($cartItem['product_id']);
                 $subtotal += cart_product_price($cartItem, $product, false, false) * $cartItem['quantity'];
             }
@@ -43,42 +72,125 @@ class CheckoutController extends Controller
         }
         // Minumum order amount check end
 
-        if ($request->payment_option != null) {
-            (new OrderController)->store($request);
+        (new OrderController)->store($request);
 
-            $request->session()->put('payment_type', 'cart_payment');
+        $request->session()->put('payment_type', 'cart_payment');
 
-            $data['combined_order_id'] = $request->session()->get('combined_order_id');
-            $request->session()->put('payment_data', $data);
+        $data['combined_order_id'] = $request->session()->get('combined_order_id');
+        $data['payment_method'] = $request->payment_option;
+        $request->session()->put('payment_data', $data);
 
-            if ($request->session()->get('combined_order_id') != null) {
-
-                // If block for Online payment, wallet and cash on delivery. Else block for Offline payment
-                $decorator = __NAMESPACE__ . '\\Payment\\' . str_replace(' ', '', ucwords(str_replace('_', ' ', $request->payment_option))) . "Controller";
-                if (class_exists($decorator)) {
-                    return (new $decorator)->pay($request);
-                }
-                else {
-                    $combined_order = CombinedOrder::findOrFail($request->session()->get('combined_order_id'));
-                    $manual_payment_data = array(
-                        'name'   => $request->payment_option,
-                        'amount' => $combined_order->grand_total,
-                        'trx_id' => $request->trx_id,
-                        'photo'  => $request->photo
-                    );
-                    foreach ($combined_order->orders as $order) {
-                        $order->manual_payment = 1;
-                        $order->manual_payment_data = json_encode($manual_payment_data);
-                        $order->save();
-                    }
-                    flash(translate('Your order has been placed successfully. Please submit payment information from purchase history'))->success();
-                    return redirect()->route('order_confirmed');
-                }
+        if ($request->session()->get('combined_order_id') != null) {
+            
+            Conversion::create([
+                'user_id' => $user->id,
+                'order_id' => $request->session()->get('combined_order_id'),
+            ]);
+            
+            // If block for Online payment, wallet and cash on delivery. Else block for Offline payment
+            $decorator = __NAMESPACE__ . '\\Payment\\' . str_replace(' ', '', ucwords(str_replace('_', ' ', $request->payment_option))) . "Controller";
+            if (class_exists($decorator)) {
+                return (new $decorator)->pay($request);
             }
-        } else {
-            flash(translate('Select Payment Option.'))->warning();
-            return back();
+            else {
+                $combined_order = CombinedOrder::findOrFail($request->session()->get('combined_order_id'));
+                $manual_payment_data = array(
+                    'name'   => $request->payment_option,
+                    'amount' => $combined_order->grand_total,
+                    'trx_id' => $request->trx_id,
+                    'photo'  => $request->photo
+                );
+                foreach ($combined_order->orders as $order) {
+                    $order->manual_payment = 1;
+                    $order->manual_payment_data = json_encode($manual_payment_data);
+                    $order->save();
+                }
+                flash(translate('Your order has been placed successfully. Please submit payment information from purchase history'))->success();
+                return redirect()->route('order_confirmed');
+            }
         }
+    }
+
+    public function createUser($guest_shipping_info)
+    {
+        $validator = Validator::make($guest_shipping_info, [
+            'name' => 'required|string|max:255',
+            'email' => 'required|email|unique:users|max:255',
+            'phone' => 'required|max:13',
+            'address' => 'required|max:255',
+            'country_id' => 'required|Integer',
+            'state_id' => 'required|Integer',
+            'city_id' => 'required|Integer'
+        ]);
+
+        if ($validator->fails()) {
+            return $validator->errors();
+        }
+
+        $success = 1;
+        $password = substr(hash('sha512', rand()), 0, 8);
+        $isEmailVerificationEnabled = get_setting('email_verification');        
+
+        // User Create
+        $user = new User();
+        $user->name = $guest_shipping_info['name'];
+        $user->email = $guest_shipping_info['email'];
+        $user->phone = addon_is_activated('otp_system') ? '+'.$guest_shipping_info['country_code'].$guest_shipping_info['phone'] : null;
+        $user->password = Hash::make($password);
+        $user->email_verified_at = $isEmailVerificationEnabled != 1 ? date('Y-m-d H:m:s') : null;
+        $user->save();
+
+        // Guest Account Opening and verification(if activated) eamil send
+        $array['email'] = $user->email;
+        $array['password'] = $password;
+        $array['subject'] = translate('Account Opening Email');
+        $array['from'] = env('MAIL_FROM_ADDRESS');
+
+
+        try {
+            Mail::to($user->email)->queue(new GuestAccountOpeningMailManager($array));
+        } 
+        catch (\Exception $e) {    
+            $user->delete();
+            $success = 0;
+            \Log::error('Some error occur while emailing guest user: '.$e->getMessage());      
+        }
+
+        if($success == 0){
+            return $success;
+        }
+
+        //sending email verification Notification
+        if($isEmailVerificationEnabled == 1){        
+            $user->sendEmailVerificationNotification();
+        }
+
+        // User Address Create
+        $address = new Address;
+        $address->user_id       = $user->id;
+        $address->address       = $guest_shipping_info['address'];
+        $address->country_id    = $guest_shipping_info['country_id'];
+        $address->state_id      = $guest_shipping_info['state_id'];
+        $address->city_id       = $guest_shipping_info['city_id'];
+        $address->postal_code   = $guest_shipping_info['postal_code'];
+        $address->phone         = $guest_shipping_info['phone'];
+        $address->longitude     = isset($guest_shipping_info['longitude']) ? $guest_shipping_info['longitude'] : null;
+        $address->latitude      = isset($guest_shipping_info['latitude']) ? $guest_shipping_info['latitude'] : null;
+        $address->save();
+
+        $carts = Cart::where('temp_user_id', session('temp_user_id'))->get();
+        $carts->toQuery()->update([
+            'user_id' => $user->id,
+            'temp_user_id' => null
+        ]);
+        $carts->toQuery()->update(['address_id' => $address->id]);
+
+        auth()->login($user);
+
+        Session::forget('temp_user_id');
+        Session::forget('guest_shipping_info');
+        
+        return $success;
     }
 
     //redirects to this method after a successfull checkout
@@ -100,7 +212,15 @@ class CheckoutController extends Controller
 
     public function get_shipping_info(Request $request)
     {
-        $carts = Cart::where('user_id', Auth::user()->id)->with('product')->get();
+        // $carts = Cart::where('user_id', Auth::user()->id)->with('product')->get();
+        if (auth()->user() != null) {
+            $user_id = Auth::user()->id;
+            $carts = Cart::with('product')->where('user_id', $user_id)->get();
+        }
+        else {
+            $temp_user_id = $request->session()->get('temp_user_id');
+            $carts = ($temp_user_id != null) ? Cart::with('product')->where('temp_user_id', $temp_user_id)->get() : [];
+        }
         foreach ($carts as $cart){
             if($cart->product->prescription_needed && is_null($cart->file_id)){
                 flash(translate('please upload prescription for '.$cart->product->name))->error();
@@ -116,7 +236,15 @@ class CheckoutController extends Controller
     }
 
     public function verifyCart(Request $request){
-        $carts = Cart::where('user_id', Auth::user()->id)->with('product')->get();
+        // $carts = Cart::where('user_id', Auth::user()->id)->with('product')->get();
+        if (auth()->user() != null) {
+            $user_id = Auth::user()->id;
+            $carts = Cart::with('product')->where('user_id', $user_id)->get();
+        }
+        else {
+            $temp_user_id = $request->session()->get('temp_user_id');
+            $carts = ($temp_user_id != null) ? Cart::with('product')->where('temp_user_id', $temp_user_id)->get() : [];
+        }
         foreach ($carts as $cart){
             if($cart->product->prescription_needed && is_null($cart->file_id)){
                 if(!isset($request->aiz_files[$cart->product_id])){
@@ -139,20 +267,75 @@ class CheckoutController extends Controller
 
     public function store_shipping_info(Request $request)
     {
-        if ($request->address_id == null) {
-            flash(translate("Please add shipping address"))->warning();
-            return back();
-        }
+        $auth_user = auth()->user();
+        $temp_user_id = $request->session()->has('temp_user_id') ? $request->session()->get('temp_user_id') : null;
 
-        $carts = Cart::where('user_id', Auth::user()->id)->get();
-        if($carts->isEmpty()) {
-            flash(translate('Your cart is empty'))->warning();
-            return redirect()->route('home');
+        if($auth_user == null && get_setting('guest_checkout_activation') == 0){
+            return redirect()->route('user.login');
         }
+        
+        if($auth_user != null){
+            if($request->address_id == null){
+                flash(translate("Please add shipping address"))->warning();
+                return redirect()->route('checkout.shipping_info');
+            }
 
-        foreach ($carts as $key => $cartItem) {
-            $cartItem->address_id = $request->address_id;
-            $cartItem->save();
+            $carts = Cart::with('product')->where('user_id', $auth_user->id)->get();
+            if($carts->isEmpty()) {
+                flash(translate('Your cart is empty'))->warning();
+                return redirect()->route('home');
+            }
+            foreach ($carts as $key => $cartItem) {
+                if($cartItem->product->delivery != null && $cartItem->product->delivery != '1122'){
+                    $cities = explode(',',$cartItem->product->delivery);
+                    $shipping_info = Address::where('id', $request->address_id)->first();
+                    if(!in_array($shipping_info->city_id,$cities)){
+                        flash(translate('Your cart contains some items that cannot shipped in your provided city'))->warning();
+                        return back();
+                    }
+                }
+                $cartItem->address_id = $request->address_id;
+                $cartItem->save();
+            }
+        }
+        else{
+            if(get_setting('guest_checkout_activation') == 1){
+                // if($request->name == null || $request->email == null || $request->address == null ||
+                //     $request->country_id == null || $request->state_id == null || $request->city_id == null ||
+                //         $request->postal_code == null || $request->phone == null) {
+                //     flash(translate("Please add shipping address"))->warning();
+                //     return redirect()->route('checkout.shipping_info');
+                // }
+                
+                $validator = Validator::make($request->all(), [
+                    'name' => 'required|string|max:255',
+                    'email' => 'required|email|unique:users|max:255',
+                    'phone' => 'required|max:10',
+                    'address' => 'required|max:255',
+                    'country_id' => 'required|Integer',
+                    'state_id' => 'required|Integer',
+                    'city_id' => 'required|Integer'
+                ]);
+        
+                if ($validator->fails()) {
+                    return redirect()->back()
+                        ->withErrors($validator)
+                        ->withInput();
+                }
+
+                $shipping_info['name'] = $request->name;
+                $shipping_info['email'] = $request->email;
+                $shipping_info['address'] = $request->address;
+                $shipping_info['country_id'] = $request->country_id;
+                $shipping_info['state_id'] = $request->state_id;
+                $shipping_info['city_id'] = $request->city_id;
+                $shipping_info['postal_code'] = $request->postal_code;
+                $shipping_info['phone'] = '+'.$request->country_code.$request->phone;
+                $shipping_info['longitude'] = $request->longitude;
+                $shipping_info['latitude'] = $request->latitude;
+                $request->session()->put('guest_shipping_info', $shipping_info);
+            }
+            $carts = ($temp_user_id != null) ? Cart::where('temp_user_id', $temp_user_id)->get() : [];
         }
 
         $carrier_list = array();
@@ -167,20 +350,23 @@ class CheckoutController extends Controller
             $carrier_list = $carrier_query->get();
         }
         return redirect()->route('checkout.store_delivery_info');
-        return view('frontend.delivery_info', compact('carts','carrier_list'));
+        // return view('frontend.delivery_info', compact('carts','carrier_list'));
     }
 
     public function store_delivery_info(Request $request)
     {
-        $carts = Cart::where('user_id', Auth::user()->id)
-                ->get();
+        $authUser = auth()->user();
+        $tempUser = $request->session()->has('temp_user_id') ? $request->session()->get('temp_user_id') : null;
+        $carts = auth()->user() != null ?
+                Cart::where('user_id', $authUser->id)->get() :
+                ($tempUser != null ? Cart::where('temp_user_id', $request->session()->get('temp_user_id'))->get() : null);
 
-        if($carts->isEmpty()) {
+        if ($carts->isEmpty()) {
             flash(translate('Your cart is empty'))->warning();
             return redirect()->route('home');
         }
 
-        $shipping_info = Address::where('id', $carts[0]['address_id'])->first();
+        $shipping_info = $authUser != null ? Address::where('id', $carts[0]['address_id'])->first() : null;
         $total = 0;
         $tax = 0;
         $shipping = 0;
@@ -204,6 +390,10 @@ class CheckoutController extends Controller
                         $cartItem['shipping_cost'] = getShippingCost($carts, $key);
                     }
                 }
+                else if(get_setting('shipping_type') == 'division_wise_shipping'){
+                    $cartItem['shipping_cost'] = 0;
+                    $cartItem['shipping_cost'] = getShippingCost($carts, $key);
+                }
                 else{
                     $cartItem['shipping_type'] = 'carrier';
                     $cartItem['carrier_id'] = $request['carrier_id_' . $product->user_id];
@@ -213,6 +403,7 @@ class CheckoutController extends Controller
                 $shipping += $cartItem['shipping_cost'];
                 $cartItem->save();
             }
+
             $total = $subtotal + $tax + $shipping;
 
             return view('frontend.payment_select', compact('carts', 'shipping_info', 'total'));
@@ -247,8 +438,18 @@ class CheckoutController extends Controller
                             $product = Product::find($cartItem['product_id']);
                             $subtotal += cart_product_price($cartItem, $product, false, false) * $cartItem['quantity'];
                             $tax += cart_product_tax($cartItem, $product,false) * $cartItem['quantity'];
-                            $shipping += $cartItem['shipping_cost'];
+                            // $shipping += $cartItem['shipping_cost'];
                         }
+                        $prodIds = $carts->pluck('product_id');
+                        $prodDivIds = Product::whereIn('id',$prodIds)->pluck('division_id');
+                        $divCharges = Division::whereIn('id',$prodDivIds)->pluck('delivery_charges')->toArray();
+                        if(count($divCharges) > 1){
+                            $shipping = max($divCharges);
+                        }
+                        else{
+                            $shipping = $divCharges[0];
+                        }
+
                         $sum = $subtotal + $tax + $shipping;
                         if ($sum >= $coupon_details->min_buy) {
                             if ($coupon->discount_type == 'percent') {
@@ -358,8 +559,9 @@ class CheckoutController extends Controller
 
     public function order_confirmed()
     {
+        ini_set('memory_limit', '512M');
         $combined_order = CombinedOrder::findOrFail(Session::get('combined_order_id'));
-       // Cart::where('user_id', $combined_order->user_id)->delete();
+        // Cart::where('user_id', $combined_order->user_id)->delete();
         foreach($combined_order->orders as $key => $order){
             if($key == 0){
                 $neworderbj = clone $order;
@@ -368,7 +570,20 @@ class CheckoutController extends Controller
                 $neworderbj->orderdetail = $order->orderDetails;
             }   
         }
-        //NotificationUtility::sendOrderPlacedNotification($combined_order);
+        NotificationUtility::sendOrderPlacedNotification($combined_order);
         return view('frontend.order_confirmed', compact('combined_order'));
+    }
+
+    public function guestCustomerInfoCheck(Request $request){
+        if(addon_is_activated('otp_system')){
+            $user = User::where('email', $request->email)->first();   
+            if($user == null){
+                $user = User::where('phone', '+'.$request->phone)->first();
+            }
+        }
+        else{
+            $user = User::where('email', $request->email)->first();
+        }
+        return ($user != null) ? true : false;
     }
 }

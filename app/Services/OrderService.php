@@ -229,6 +229,7 @@ class OrderService{
             }
 
             if($depot){
+                $shippingAddress['depo_id']  = $depot->pickuppoint_id;
                 $shippingAddress['depo']  = $depot->pickuppoint_name_ldesc;
                 $shippingAddress['delivery_center']  = $depot->pickuppoint_name_sdesc;
             }
@@ -312,10 +313,17 @@ class OrderService{
             $tax             +=  cart_product_tax($cartItem, $product, false) * $cartItem['quantity'];
             $coupon_discount += $cartItem['discount'];
             $product_variation = $cartItem['variation'];
-            $product_stock = $product->stocks->where('variant', $product_variation)->first();
+            // $product_stock = $product->stocks->where('variant', $product_variation)->first();
+            $product_stock = ProductStock::where('product_id', $cartItem['product_id'])->where('variant', $product_variation)->first();
             if ($product->digital != 1 && $cartItem['quantity'] > ($product_stock->qty + get_vendor_quantity($product))) {
                 $order->delete();
                 return ['status' => false, 'message' => translate('The requested quantity is not available for ') . $product->getTranslation('name')];
+            }
+            else{
+                if($product->digital != 1){
+                    $product_stock->qty -= $cartItem['quantity'];
+                    $product_stock->save();
+                }
             }
             $order_detail = new OrderDetail;
             $order_detail->order_id              = $order->id;

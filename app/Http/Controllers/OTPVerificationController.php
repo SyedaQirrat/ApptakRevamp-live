@@ -6,9 +6,12 @@ use Illuminate\Http\Request;
 use Illuminate\Auth\Events\PasswordReset;
 use Auth;
 use App\Models\User;
+use App\Utility\NotificationUtility;
 use App\Utility\SmsUtility;
 use Hash;
-
+use Notification;
+use App\Mail\EmailManager;
+use Mail;
 class OTPVerificationController extends Controller
 {
     /**
@@ -21,7 +24,7 @@ class OTPVerificationController extends Controller
             return view('otp_systems.frontend.user_verification');
         }
         else {
-            flash('You have already verified your number')->warning();
+            flash('You have already verified your account')->warning();
             return redirect()->route('home');
         }
     }
@@ -32,6 +35,42 @@ class OTPVerificationController extends Controller
      * @param  int  $id
      * @return \Illuminate\Http\Response
      */
+
+    public function verify_account(Request $request){
+        $user = Auth::user();
+        if ($user->verification_code == $request->verification_code) {
+            $user->email_verified_at = date('Y-m-d h:m:s');
+            if($request->verify_type != null){
+                $user->email = $request->new_email;
+                $user->save();
+                flash('Your email has been changed successfully')->success();
+                return redirect()->route('profile');
+            }
+            else{
+                $user->save();
+
+                $array['view'] = 'emails.otp_verification';
+                $array['user'] = $user;
+                $array['subject'] = translate('Registeration of APPTAK Account!');
+                $array['title'] = translate('Hi').' '.$user->name;
+                $array['description'] = ''.translate("Congratulation, Welcome to AppTak! Your account has been registered successfully.");
+                $array['from'] = env('MAIL_FROM_ADDRESS');
+                try {
+                    Mail::to($user->email)->send(new EmailManager($array));
+                } 
+                catch (\Exception $e) {
+                    \Log::info($e->getMessage());
+                }
+
+                flash('Your account has been verified successfully')->success();
+                return redirect()->route('home');
+            }
+        }
+        else{
+            flash('Incorrect OTP Code')->error();
+            return back();
+        }
+    }
 
     public function verify_phone(Request $request){
         $user = Auth::user();
@@ -54,13 +93,28 @@ class OTPVerificationController extends Controller
      * @return \Illuminate\Http\Response
      */
 
-    public function resend_verificcation_code(Request $request){
+    public function resend_verification_code(Request $request){
         $user = Auth::user();
         $user->verification_code = rand(100000,999999);
         $user->save();
-        SmsUtility::phone_number_verification($user);
-
-        return back();
+        if($user->email != null){
+            if($request->verify_type != null){
+                NotificationUtility::update_email_verification($user,$request->new_email);
+            }
+            else{
+                NotificationUtility::email_verification($user);
+            }
+        }
+        else{
+            SmsUtility::phone_number_verification($user);
+        }
+        if($request->verify_type != null){
+            flash(translate('A verification code has been sent to the mail you provided us with.'))->success();
+            return view('otp_systems.frontend.user_verification')->with(['verify_type'=>$request->verify_type,'new_email'=>$request->new_email]);
+        }
+        else{
+            return back();
+        }
     }
 
     /**
@@ -72,8 +126,7 @@ class OTPVerificationController extends Controller
     public function reset_password_with_code(Request $request)
     {
         $phone = "+{$request['country_code']}{$request['phone']}";
-        
-        if (($user = User::where('phone', $phone)->where('verification_code', $request->code)->first()) != null) {
+        if (($user = User::where('email', $request->email)->where('verification_code', $request->code)->first()) != null) {
             if ($request->password == $request->password_confirmation) {
                 $user->password = Hash::make($request->password);
                 $user->email_verified_at = date('Y-m-d h:m:s');
@@ -89,11 +142,31 @@ class OTPVerificationController extends Controller
                 return redirect()->route('home');
             } else {
                 flash("Password and confirm password didn't match")->warning();
-                return view('otp_systems.frontend.auth.passwords.reset_with_phone');
+                return view('otp_systems.frontend.auth.passwords.reset_with_phone')->with(['type'=>$request->type]);
             }
-        } else {
+        }
+        else if (($user = User::where('phone', $phone)->where('verification_code', $request->code)->first()) != null) {
+            if ($request->password == $request->password_confirmation) {
+                $user->password = Hash::make($request->password);
+                $user->email_verified_at = date('Y-m-d h:m:s');
+                $user->save();
+                event(new PasswordReset($user));
+                auth()->login($user, true);
+
+                if (auth()->user()->user_type == 'admin' || auth()->user()->user_type == 'staff') {
+                    flash("Password has been reset successfully")->success();
+                    return redirect()->route('admin.dashboard');
+                }
+                flash("Password has been reset successfully")->success();
+                return redirect()->route('home');
+            } else {
+                flash("Password and confirm password didn't match")->warning();
+                return view('otp_systems.frontend.auth.passwords.reset_with_phone')->with(['type'=>$request->type]);;
+            }
+        } 
+        else {
             flash("Verification code mismatch")->error();
-            return view('otp_systems.frontend.auth.passwords.reset_with_phone');
+            return view('otp_systems.frontend.auth.passwords.reset_with_phone')->with(['type'=>$request->type]);;
         }
     }
 
@@ -103,7 +176,12 @@ class OTPVerificationController extends Controller
      */
 
     public function send_code($user){
-        SmsUtility::phone_number_verification($user);
+        if($user->email != null){
+            NotificationUtility::email_verification($user);
+        }
+        else{
+            SmsUtility::phone_number_verification($user);
+        }
     }
 
     /**

@@ -17,7 +17,7 @@
                 <div class="mb-3">
                     <select class="form-control aiz-selectpicker" data-live-search="true" data-placeholder="{{ translate('Select your country')}}" name="country_id" id="edit_country" required>
                         <option value="">{{ translate('Select your country') }}</option>
-                        @foreach (\App\Models\Country::where('status', 1)->get() as $key => $country)
+                        @foreach (\App\Models\Country::where('code' , 'PK')->get() as $key => $country)
                         <option value="{{ $country->id }}" @if($address_data->country_id == $country->id) selected @endif>
                             {{ $country->name }}
                         </option>
@@ -117,7 +117,7 @@
                 <label>{{ translate('Phone')}}</label>
             </div>
             <div class="col-md-10">
-                <input type="number" id="phnumss" class="form-control mb-3" placeholder="{{ translate('+92')}}" value="{{ $address_data->phone }}" name="phone" value="" maxlength="15" pattern="^\+923[0-9]{9}$"  required>
+                <input type="number" id="phnumss" class="form-control mb-3 phnumss" placeholder="{{ translate('3245235235')}}" value="{{ $address_data->phone }}" name="phone" value="" maxlength="15" pattern="^\+923[0-9]{9}$"  required>
                 <p style="font-size:14px"><small>Follow Pattern: +923211234567</small>
             </div>
         </div>
@@ -134,4 +134,4 @@
             }
         });
     });
-    </script>
+</script>

@@ -58,7 +58,7 @@ class ProductService
         if ($collection['meta_img'] == null) {
             $collection['meta_img'] = $collection['thumbnail_img'];
         }
-
+        
         $shipping_cost = 0;
         if (isset($collection['shipping_type'])) {
             if ($collection['shipping_type'] == 'free') {
@@ -150,6 +150,16 @@ class ProductService
             unset($collection['spec_value']);
         }
 
+        $delivery = null;
+        if($collection['delivery_cities'] != null || count($collection['delivery_cities']) > 0){
+            if(count($collection['delivery_cities']) == 1){
+                $delivery = $collection['delivery_cities'][0];
+            }
+            else{
+                $delivery = implode(',', $collection['delivery_cities']);
+            }
+            unset($collection['delivery_cities']);
+        }
         
         $data = $collection->merge(compact(
             'user_id',
@@ -163,6 +173,7 @@ class ProductService
             'attributes',
             'published',
             'specs',
+            'delivery',
         ))->toArray();
 
         return Product::create($data);
@@ -323,6 +334,17 @@ class ProductService
             unset($collection['spec_value']);
         }
 
+        $delivery = null;
+        if(isset($collection['delivery_cities']) && $collection['delivery_cities'] != null || count($collection['delivery_cities']) > 0){
+            if(count($collection['delivery_cities']) == 1){
+                $delivery = $collection['delivery_cities'][0];
+            }
+            else{
+                $delivery = implode(',', $collection['delivery_cities']);
+            }
+            unset($collection['delivery_cities']);
+        }
+
         $data = $collection->merge(compact(
             'discount_start_date',
             'discount_end_date',
@@ -331,7 +353,8 @@ class ProductService
             'colors',
             'choice_options',
             'attributes',
-            'specs'
+            'specs',
+            'delivery',
         ))->toArray();
         
         if(!isset($data['prescription_needed'])){

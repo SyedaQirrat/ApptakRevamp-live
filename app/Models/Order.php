@@ -59,4 +59,8 @@ class Order extends Model
     {
         return $this->hasMany(ProxyPayment::class)->select('reference_id');
     }
+
+    public function combined_order(){
+        return $this->belongsTo(CombinedOrder::class,'combined_order_id','id');
+    }
 }

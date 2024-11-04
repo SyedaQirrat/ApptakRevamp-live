@@ -32,4 +32,5 @@ class Cart extends Model
     public function productUser(){
         return $this->belongsTo(ProductUser::class, 'product_user_id');
     }
+
 }

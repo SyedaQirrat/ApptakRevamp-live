@@ -10,19 +10,19 @@
             <div class="col-lg-3 col-md-6 col-sm-6">
                 <a class="text-reset border-left text-center p-4 d-block" href="{{ route('returnpolicy') }}">
                     <i class="la la-mail-reply la-3x text-primary mb-2"></i>
-                    <h4 class="h6">{{ translate('Return Policy') }}</h4>
+                    <h4 class="h6">Return Policy</h4>
                 </a>
             </div>
             <div class="col-lg-3 col-md-6 col-sm-6">
                 <a class="text-reset border-left text-center p-4 d-block" href="{{ route('supportpolicy') }}">
                     <i class="la la-support la-3x text-primary mb-2"></i>
-                    <h4 class="h6">{{ translate('Support Policy') }}</h4>
+                    <h4 class="h6">Help & Support</h4>
                 </a>
             </div>
             <div class="col-lg-3 col-md-6 col-sm-6">
                 <a class="text-reset border-left border-right text-center p-4 d-block" href="{{ route('privacypolicy') }}">
                     <i class="las la-exclamation-circle la-3x text-primary mb-2"></i>
-                    <h4 class="h6">{{ translate('Privacy Policy') }}</h4>
+                    <h4 class="h6">Privacy Policy</h4>
                 </a>
             </div>
         </div>
@@ -106,12 +106,16 @@ Downlaod AppTak App
                             </li>
                         @endif
                         <li class="mb-2">
-                            <a class=" hov-opacity-100 text-reset" href="{{ route('purchase_history.index') }}">
+                            <a class="hov-opacity-100 text-reset" href="{{ route('purchase_history.index') }}"
+                                onclick="return checkLogin(event)">
                                 {{ translate('Order History') }}
                             </a>
                         </li>
+
+            
                         <li class="mb-2">
-                            <a class=" hov-opacity-100 text-reset" href="{{ route('wishlists.index') }}">
+                            <a class="hov-opacity-100 text-reset" href="{{ route('wishlists.index') }}"
+                                onclick="return checkLogin(event)">
                                 {{ translate('My Wishlist') }}
                             </a>
                         </li>
@@ -120,6 +124,13 @@ Downlaod AppTak App
                                 {{ translate('Track Order') }}
                             </a>
                         </li>
+                        {{--
+                        <li class="mb-2">
+                            <a class=" hov-opacity-100 text-reset" href="{{ route('ipwhitelist') }}">
+                                {{ translate('IP Whitelisting') }}
+                            </a>
+                        </li>
+                        --}}
                         @if (addon_is_activated('affiliate_system'))
                             <li class="mb-2">
                                 <a class=" hov-opacity-100 text-light" href="{{ route('affiliate.apply') }}">{{ translate('Be an affiliate partner')}}</a>
@@ -129,7 +140,7 @@ Downlaod AppTak App
                 </div>
             </div>
             <div class="col-md-4 col-lg-2">
-            <div class="text-center text-md-left mt-4">
+                <div class="text-center text-md-left mt-4">
                     <h4 class="fs-13 text-uppercase fw-600 border-bottom border-900 pb-2 mb-4">
                         {{ get_setting('widget_one',null,App::getLocale()) }}
                     </h4>
@@ -302,3 +313,16 @@ Downlaod AppTak App
         </div>
     </div>
 @endif
+<script>
+    function checkLogin(event) {
+        var isLoggedIn = {{ Auth::check() ? 'true' : 'false' }};
+
+        if (!isLoggedIn) {
+            AIZ.plugins.notify('danger', '{{ translate('Log In first to view this Page.') }}');
+            event.preventDefault();
+            return false;
+        }
+
+        return true;
+    }
+</script>

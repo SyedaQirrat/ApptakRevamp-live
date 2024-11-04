@@ -222,6 +222,8 @@ class SendSMSUtility
                 $error_msg = curl_error($curl);
             }
             curl_close($curl);
+            \Log::error(json_encode($response));
+            return json_encode($response);
         }
         return true;
     }
