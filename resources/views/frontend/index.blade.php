@@ -233,27 +233,7 @@
     </div>
 
 
-    {{-- Banner section 1 --}}
-    @if (get_setting('home_banner1_images') != null)
-    <div class="mb-4">
-        <div class="container">
-            <div class="row gutters-10">
-                @php $banner_1_imags = json_decode(get_setting('home_banner1_images')); @endphp
-                @foreach ($banner_1_imags as $key => $value)
-                    <div class="col-xl col-md-6">
-                        <div class="mb-3 mb-lg-0">
-                            <a href="{{ json_decode(get_setting('home_banner1_links'), true)[$key] }}" class="d-block text-reset">
-                                <img src="{{ static_asset('assets/img/placeholder-rect.jpg') }}" data-src="{{ uploaded_asset($banner_1_imags[$key]) }}" alt="{{ env('APP_NAME') }} promo" class="img-fluid lazyload w-100">
-                            </a>
-                        </div>
-                    </div>
-                @endforeach
-            </div>
-        </div>
-    </div>
-    @endif
-
-
+    
     {{-- Flash Deal --}}
     @php
         $flash_deal = \App\Models\FlashDeal::where('status', 1)->where('featured', 1)->first();
@@ -287,24 +267,50 @@
         </div>
     </section>
     @endif
+
+    {{-- Banner section 1 --}}
+    @if (get_setting('home_banner1_images') != null)
+    <div class="mb-4">
+        <div class="container">
+            <div class="row gutters-10">
+                @php $banner_1_imags = json_decode(get_setting('home_banner1_images')); @endphp
+                @foreach ($banner_1_imags as $key => $value)
+                    <div class="col-xl col-md-6">
+                        <div class="mb-3 mb-lg-0">
+                            <a href="{{ json_decode(get_setting('home_banner1_links'), true)[$key] }}" class="d-block text-reset">
+                                <img src="{{ static_asset('assets/img/placeholder-rect.jpg') }}" data-src="{{ uploaded_asset($banner_1_imags[$key]) }}" alt="{{ env('APP_NAME') }} promo" class="img-fluid lazyload w-100">
+                            </a>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    </div>
+    @endif
+
+
     @if(isset($parent_Categories) && $parent_Categories != false && $parent_Categories != null)
-    <div  style="margin-bottom: 25px;margin-top: 25px;" class="custom-categories container">
+    <div style="margin-bottom: 25px;margin-top: 25px;" class="custom-categories container">
         <div class="row g-4">
             @foreach($parent_Categories as $pcategories)
-                <div class="col-lg col-md-6 col-12" style="cursor: pointer; margin-bottom:15px;">
-                    <a href="{{url('parent-category/')}}/{{$pcategories->name}}">
+                <div class="col-lg col-md-6 col-12 px-2 py-4 px-md-4 py-md-3 bg-white"
+                    style="cursor: pointer; margin-bottom:0px; border: 1px solid #e7e7e7; border-radius: 0px; padding: 10px;">
+                    <a href="{{ url('parent-category/') }}/{{$pcategories->name}}">
                         <div class="d-flex flex-column align-items-center justify-content-center">
                             <div class="icon-wrapper" style="height:40px; width:40px;">
                                 {!! $pcategories->svg !!}
+
                             </div>
-                            <p class="category_name text-center h6" style="display: block; margin: 0; color: #555;">{{$pcategories->name}}</p>
+                            <p class="category_name text-center h6" style="display: block; margin: 0; color: #555;">
+                                {{$pcategories->name}}
+                            </p>
                         </div>
                     </a>
                 </div>
             @endforeach
         </div>
-    </div>
-    @endif
+    </div>
+@endif
     <div id="section_newest">
         @if (count($newest_products) > 0)
             <section class="mb-4">
@@ -455,12 +461,15 @@
     <div id="section_best_sellers">
 
     </div>
+    
+    {{-- Principal Carousal--}}
+    @include('frontend.partials.principals_carousal')
 
     {{-- Top 10 categories and Brands --}}
     @if (get_setting('top10_categories') != null || get_setting('top10_brands') != null)
     @php
-        $col_section = (get_setting('top10_categories') != null && get_setting('top10_brands') != null) ? 'col-lg-6' : 'col-lg-12';
-        $col_block = (get_setting('top10_categories') != null && get_setting('top10_brands') != null) ? 'col-sm-6' : 'col-xl-3 col-lg-4 col-sm-6';
+        $col_section = (get_setting('top10_categories') != null && get_setting('top10_brands') != null) ? 'col-lg-12' : 'col-lg-12';
+        $col_block = (get_setting('top10_categories') != null && get_setting('top10_brands') != null) ? 'col-sm-4' : 'col-xl-4 col-lg-4 col-sm-4';
     @endphp
     <section class="mb-4">
         <div class="container">
@@ -471,7 +480,7 @@
                             <h3 class="h5 fw-700 mb-0">
                                 <span class="border-bottom border-primary border-width-2 pb-3 d-inline-block">{{ translate('Top 10 Categories') }}</span>
                             </h3>
-                            <a href="{{ route('categories.all') }}" class="ml-auto mr-0 btn btn-primary btn-sm shadow-md">{{ translate('View All Categories') }}</a>
+                            <a href="{{ route('categories.all') }}" class="ml-auto mr-0 btn btn-primary btn-sm shadow-md">{{ translate('View Categories') }}</a>
                         </div>
                         <div class="row gutters-5">
                             @php $top10_categories = json_decode(get_setting('top10_categories')); @endphp
@@ -504,49 +513,12 @@
                         </div>
                     </div>
                 @endif
-                @if (get_setting('top10_brands') != null)
-                    <div class="{{ $col_section }}">
-                        <div class="d-flex mb-3 align-items-baseline border-bottom">
-                            <h3 class="h5 fw-700 mb-0">
-                                <span class="border-bottom border-primary border-width-2 pb-3 d-inline-block">{{ translate('Top 10 Brands') }}</span>
-                            </h3>
-                            <a href="{{ route('brands.all') }}" class="ml-auto mr-0 btn btn-primary btn-sm shadow-md">{{ translate('View All Brands') }}</a>
-                        </div>
-                        <div class="row gutters-5">
-                            @php $top10_brands = json_decode(get_setting('top10_brands')); @endphp
-                            @foreach ($top10_brands as $key => $value)
-                                @php $brand = \App\Models\Brand::find($value); @endphp
-                                @if ($brand != null)
-                                    <div class="{{ $col_block }}">
-                                        <a href="{{ route('products.brand', $brand->slug) }}" class="bg-white border d-block text-reset rounded p-2 hov-shadow-md mb-2">
-                                            <div class="row align-items-center no-gutters">
-                                                <div class="col-4 text-center">
-                                                    <img
-                                                        src="{{ static_asset('assets/img/placeholder.jpg') }}"
-                                                        data-src="{{ uploaded_asset($brand->logo) }}"
-                                                        alt="{{ $brand->getTranslation('name') }}"
-                                                        class="img-fluid img lazyload h-60px"
-                                                        onerror="this.onerror=null;this.src='{{ static_asset('assets/img/placeholder.jpg') }}';"
-                                                    >
-                                                </div>
-                                                <div class="col-6">
-                                                    <div class="text-truncate-2 pl-3 fs-14 fw-600 text-left">{{ $brand->getTranslation('name') }}</div>
-                                                </div>
-                                                <div class="col-2 text-center">
-                                                    <i class="la la-angle-right text-primary"></i>
-                                                </div>
-                                            </div>
-                                        </a>
-                                    </div>
-                                @endif
-                            @endforeach
-                        </div>
-                    </div>
-                @endif
+             
             </div>
         </div>
     </section>
     @endif
+    @include('frontend.partials.faq_portion')   
 
 @endsection
 

@@ -139,9 +139,10 @@
 
     // Initialize intl-tel-input plugin
     var iti = intlTelInput(input, {
+        initialCountry: "pk",
         separateDialCode: true,
         utilsScript: "{{ static_asset('assets/js/intlTelutils.js') }}?1590403638580",
-        onlyCountries: @php echo json_encode(\App\Models\Country::where('status', 1)->pluck('code')->toArray()) @endphp,
+        onlyCountries: ['pk'],
         customPlaceholder: function (selectedCountryPlaceholder, selectedCountryData) {
             return selectedCountryData.iso2 === 'bd' ? "01xxxxxxxxx" : selectedCountryPlaceholder;
         }

@@ -9,12 +9,14 @@ class AddressCollection extends ResourceCollection
     public function toArray($request)
     {
         return [
+            'RESULT' => "Succeed",
+            'STATUS_CODE' => "1",
+            'STATUS_MESSAGE' =>"Execution was successful.You can proceed.",
             'data' => $this->collection->map(function($data) {
 
                 $location_available = false;
                 $lat = 90.99;
                 $lang = 180.99;
-
                 if($data->latitude || $data->longitude) {
                     $location_available = true;
                     $lat = floatval($data->latitude) ;
@@ -23,14 +25,15 @@ class AddressCollection extends ResourceCollection
 
                 return [
                     'id'      =>(int) $data->id,
-                    'user_id' =>(int) $data->user_id,
+                    'user_name' => $data->user->name,
                     'address' => $data->address,
                     'country_id' => (int)  $data->country_id,
                     'state_id' =>  (int) $data->state_id,
-                    'city_id' =>  (int) $data->city_id,                    
+                    'city_id' =>  (int) $data->city->name, 
                     'country_name' => $data->country->name,
                     'state_name' => $data->state->name,
                     'city_name' => $data->city->name,
+                    'area_name' => $data->area->name,
                     'postal_code' => $data->postal_code,
                     'phone' => $data->phone,
                     'set_default' =>(int) $data->set_default,
@@ -45,8 +48,8 @@ class AddressCollection extends ResourceCollection
     public function with($request)
     {
         return [
-            'success' => true,
-            'status' => 200
+            // 'success' => true,
+            // 'status' => 200
         ];
     }
 }

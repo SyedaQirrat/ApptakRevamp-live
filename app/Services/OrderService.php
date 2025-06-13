@@ -9,6 +9,7 @@ use App\Models\SmsTemplate;
 use App\Utility\NotificationUtility;
 use App\Utility\SmsUtility;
 use App\Models\DepoModel;
+use Carbon\Carbon;
 use App\Models\{Cart, Product, Order, OrderDetail, CombinedOrder, Address, Coupon, CouponUsage, User};
 use Auth;
 
@@ -202,6 +203,74 @@ class OrderService{
         return true;
     }
 
+    // Check if Brand Capping constraint is met
+    public function checkBrandCappingConstraint($user) {
+        try{
+            $message = "";
+            \Log::info("Checking if Brand Capping constraint is met");        
+            $status = true;
+            $cartProducts = Cart::where('user_id', $user->id)
+                                ->whereHas('product.brand', function ($query) {
+                                    $query->where('enable_capping', 1);
+                                })
+                                ->with('product.brand')
+                                ->get();
+            
+            \Log::info("Products");
+            \Log::info(json_encode($cartProducts));                    
+
+            foreach ($cartProducts as $cartProduct) {
+                \Log::info("Enter Loop");        
+                \Log::info("Brand Info");
+                \Log::info(json_encode($cartProduct->product->brand));
+                $brand = $cartProduct->product->brand;
+                
+                if (!$brand || !$brand->capping_start_date || !$brand->capping_end_date) {
+                    \Log::info("Inside Continue Check");
+                    continue;
+                }
+
+                \Log::info("Outside Continue Check");
+
+                $startDate = Carbon::parse($brand->capping_start_date)->startOfDay();
+                $endDate = Carbon::parse($brand->capping_end_date)->endOfDay();
+
+                $oldOrderItemQty = OrderDetail::whereHas('order', function ($query) use ($user, $startDate, $endDate) {
+                                        $query->where('user_id', $user->id)
+                                            ->whereBetween('created_at', [$startDate, $endDate])
+                                            ->whereNotIn('delivery_status', ['cancelled', 'returned']);
+                                    })
+                                    ->whereHas('product', function ($query) use ($brand) {
+                                        $query->where('brand_id', $brand->id);
+                                    })
+                                    ->sum("quantity");
+
+                \Log::info("Old Order QTY");
+                \Log::info($oldOrderItemQty);
+                
+                \Log::info("Current Item QTY");
+                \Log::info($cartProduct->quantity);
+                
+                \Log::info("Capping QTY");
+                \Log::info($brand->capping_quantity);
+
+                if(($oldOrderItemQty + $cartProduct->quantity) > $brand->capping_quantity) {
+                    flash(translate('Your cart has an item ('.$cartProduct->product->name.') that capping limit has been reached'))->warning();
+                    $message = translate('Your cart has an item ('.$cartProduct->product->name.') that capping limit has been reached');
+                    $status = false;
+                    break;
+                }
+                
+            }
+            $result = ['status' => $status, 'message' => $message];
+            return $result;
+        }   
+        catch (\Exception $e) {
+            \Log::error('Error in checking Brand Capping Constraint: '. $e->getMessage());
+            return ['status' => false, 'message' => 'Error in checking Brand Capping Constraint: '. $e->getMessage()];
+        }
+    }
+
     // Get all cart items of the user
     public function getUserCartItems(User $user) {
         return Cart::where('user_id', $user->id)->get();
@@ -267,9 +336,23 @@ class OrderService{
 
         return $seller_products;
     }
+    
+    // Group the products in the cart by division
+    public function groupProductsByDivision($cartItems) {
+        $division_products = array();
+        foreach ($cartItems as $cartItem) {
+            $product_ids = array();
+            $product = Product::find($cartItem['product_id']);
+            if (isset($division_products[$product->division_id])) {
+                $product_ids = $division_products[$product->division_id];
+            }
+            array_push($product_ids, $cartItem);
+            $division_products[$product->division_id] = $product_ids;
+        }
+        return $division_products;
+    }
 
     public function groupProductsByType($products, $owner_id){
-
         $seller_products = array();
         foreach ($products as $cartItem) {
             $product_ids = array();
@@ -293,6 +376,31 @@ class OrderService{
             }
         }
         return $seller_products;
+    }
+
+    public function groupProductsByDepo($products){
+        $address = Address::where('id', $products->first()->address_id)->first();
+        $depo_products = array();
+        foreach ($products as $cartItem) {
+            $product_ids = array();
+            $product = Product::find($cartItem['product_id']);
+            $selectedDepo = null;
+            $depos = $product->depos;
+            foreach ($depos as $depo){
+                if($depo->city_id == $address->city_id){
+                    $selectedDepo = $depo;
+                    break;
+                }                
+            }
+            if($selectedDepo != null){
+                if (isset($depo_products[$selectedDepo->id])) {
+                    $product_ids = $depo_products[$selectedDepo->id];
+                }
+                array_push($product_ids, $cartItem);
+                $depo_products[$selectedDepo->id] = $product_ids;
+            }
+        }
+        return $depo_products;
     }
 
     // Create an individual order
@@ -441,5 +549,4 @@ class OrderService{
             return 0;
         }
     }
-
 }

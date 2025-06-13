@@ -145,13 +145,13 @@ class ProductService
                     $specs[] = ['spec'=>$collection['spec'][$i], 'value'=>$collection['spec_value'][$i]];
                 }
             }
-            $specs = json_encode($specs,JSON_UNESCAPED_UNICODE);
+            $specs = json_encode($specs);
             unset($collection['spec']);
             unset($collection['spec_value']);
         }
 
         $delivery = null;
-        if($collection['delivery_cities'] != null || count($collection['delivery_cities']) > 0){
+        if(isset($collection['delivery_cities']) && $collection['delivery_cities'] != null || count($collection['delivery_cities']) > 0){
             if(count($collection['delivery_cities']) == 1){
                 $delivery = $collection['delivery_cities'][0];
             }
@@ -329,7 +329,7 @@ class ProductService
                     $specs[] = ['spec'=>$collection['spec'][$i], 'value'=>$collection['spec_value'][$i]];
                 }
             }
-            $specs = json_encode($specs,JSON_UNESCAPED_UNICODE);
+            $specs = json_encode($specs);
             unset($collection['spec']);
             unset($collection['spec_value']);
         }

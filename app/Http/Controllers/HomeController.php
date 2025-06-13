@@ -31,6 +31,9 @@ use Illuminate\Auth\Events\PasswordReset;
 use App\Mail\SecondEmailVerifyMailManager;
 use App\Mail\EmailManager;
 use App\Utility\NotificationUtility;
+use App\Models\Principal;
+
+use App\Utility\SmsUtility;
 use Notification;
 
 class HomeController extends Controller
@@ -385,8 +388,13 @@ class HomeController extends Controller
 
     public function all_brands(Request $request)
     {
-        $categories = Brand::paginate(15);
-        return view('frontend.all_brand', compact('categories'));
+        $principals = Principal::paginate(15);
+        return view('frontend.all_brand', compact('principals'));
+    }
+    public function all_principals(Request $request)
+    {
+        $categories = Principal::where('featured',1)->paginate(15);
+        return view('frontend.all_principal', compact('categories'));
     }
 
     public function home_settings(Request $request)
@@ -630,18 +638,19 @@ class HomeController extends Controller
 
     public function update_phone(Request $request)
     {
-        $phone = '+'.$request->phone;
+        $phone = $request->phone;
         $user = Auth::user();
         if (isUniquePhone($phone)) {
             $user->verification_code = rand(100000, 999999);
             $user->save();
-            // NotificationUtility::update_email_verification($user);
-            
-            // $this->send_email_change_verification_mail($request, $email);
-            // flash(translate('A verification code has been sent to the mail you provided us with.'))->success();
+            try{
+                SmsUtility::update_phone($user,$phone);
+            }
+            catch (\Exception $e){
+                \Log::error($e->getMessage());
+            }
             return view('otp_systems.frontend.user_verification')->with(['verify_type'=>'update','new_phone'=>$phone]);
         }
-
         flash(translate('Phone No. already exists!'))->warning();
         return back();
     }
@@ -706,8 +715,16 @@ class HomeController extends Controller
 
     public function reset_password_with_code(Request $request)
     {
-           dd($request->all());
-        if (($user = User::where('email', $request->email)->where('verification_code', $request->code)->first()) != null) {
+        $user = null;
+        if ($request->has('email')) {
+            $user = User::where('email', $request->email)->where('verification_code', $request->code)->first();
+        }
+        else if($request->has('phone')){
+            $phone = str_replace(" ","","+{$request->country_code}{$request->phone}");
+            $user = User::where('phone', $phone)->where('verification_code', $request->code)->first();
+        }
+        
+        if ($user != null) {
             if ($request->password == $request->password_confirmation) {
                 $user->password = Hash::make($request->password);
                 $user->email_verified_at = date('Y-m-d h:m:s');
@@ -726,11 +743,14 @@ class HomeController extends Controller
                 return view('auth.passwords.reset');
             }
         } else {
-            flash("Verification code mismatch")->error();
+            flash("Verification code or Email or Phone number mismatch")->error();
             return view('auth.passwords.reset');
         }
     }
-
+    public function open_faqs()
+    {
+        return view('frontend.partials.faqs');
+    }
 
     public function all_flash_deals()
     {
@@ -765,6 +785,6 @@ class HomeController extends Controller
         return view('frontend.inhouse_products', compact('products'));
     }
     public function contactus(Request $request){
-        return a;
+        return 'a';
     }
 }

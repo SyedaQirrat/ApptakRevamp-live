@@ -250,9 +250,6 @@ class LoginController extends Controller
      */
     public function authenticated()
     {
-
-
-        
         if (session('temp_user_id') != null) {
             Cart::where('temp_user_id', session('temp_user_id'))
                 ->update(
@@ -266,14 +263,16 @@ class LoginController extends Controller
         }
 
         if (auth()->user()->user_type == 'admin' || auth()->user()->user_type == 'staff') {
-           CoreComponentRepository::instantiateShopRepository();
+            CoreComponentRepository::instantiateShopRepository();
             return redirect()->route('admin.dashboard');
-        } elseif (auth()->user()->user_type == 'seller') {
+        } 
+        elseif (auth()->user()->user_type == 'seller') {
             return redirect()->route('seller.dashboard');
-        } elseif (auth()->user()->user_type == User::USER_TYPE_VENDOR) {
+        } 
+        elseif (auth()->user()->user_type == User::USER_TYPE_VENDOR) {
             return redirect()->route('vendor.dashboard');
-        } else {
-
+        } 
+        else {
             if (session('link') != null) {
                 return redirect(session('link'));
             } else {

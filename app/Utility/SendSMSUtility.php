@@ -8,7 +8,7 @@ use Twilio\Rest\Client;
 
 class SendSMSUtility
 {
-    public static function sendSMS($to, $from, $text, $template_id, $refId = '')
+    public static function sendSMS($to, $from, $text, $template_id, $refId)
     {
         if (OtpConfiguration::where('type', 'nexmo')->first()->value == 1) {
             $api_key = env("NEXMO_KEY"); //put ssl provided api_token here
@@ -207,7 +207,7 @@ class SendSMSUtility
         } elseif (OtpConfiguration::where('type', 'mnp')->first()->value == 1){
             $curl = curl_init();
                 curl_setopt_array($curl, array(
-                CURLOPT_URL => "https://gateway.its.com.pk/api/otp?action=sendmessage&username=MP_APPTAK&password=Pak@654321&originator=88577&otpcode=" . $refId . "&otptype=" . $template_id . "&recipient=" . $to . "&param1=" . $text,
+                CURLOPT_URL => "https://gateway.its.com.pk/api/otp?action=sendmessage&username=MP_APPTAK&password=Pak@654321&originator=88577&otpcode=".urlencode($refId)."&otptype=".urlencode($template_id)."&recipient=".urlencode($to)."&param1=".urlencode($text),
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_ENCODING => '',
                 CURLOPT_MAXREDIRS => 10,
@@ -218,12 +218,12 @@ class SendSMSUtility
                 CURLOPT_CUSTOMREQUEST => 'GET',
             ));
             $response = curl_exec($curl);
+
             if (curl_errno($curl)) {
                 $error_msg = curl_error($curl);
             }
             curl_close($curl);
-            \Log::error(json_encode($response));
-            return json_encode($response);
+            return $response;
         }
         return true;
     }

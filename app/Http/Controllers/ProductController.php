@@ -15,11 +15,14 @@ use Combinations;
 use CoreComponentRepository;
 use Artisan;
 use Cache;
+use App\Models\ProductLog;
 use Str;
+use DB;
 use App\Services\ProductService;
 use App\Services\ProductTaxService;
 use App\Services\ProductFlashDealService;
 use App\Services\ProductStockService;
+use App\Services\ProductCappingService;
 
 class ProductController extends Controller
 {
@@ -27,17 +30,20 @@ class ProductController extends Controller
     protected $productTaxService;
     protected $productFlashDealService;
     protected $productStockService;
+    protected $productCappingService;
 
     public function __construct(
         ProductService $productService,
         ProductTaxService $productTaxService,
         ProductFlashDealService $productFlashDealService,
-        ProductStockService $productStockService
+        ProductStockService $productStockService,
+        ProductCappingService $productCappingService
     ) {
         $this->productService = $productService;
         $this->productTaxService = $productTaxService;
         $this->productFlashDealService = $productFlashDealService;
         $this->productStockService = $productStockService;
+        $this->productCappingService = $productCappingService;
 
         // Staff Permission Check
         $this->middleware(['permission:add_new_product'])->only('create');
@@ -123,11 +129,16 @@ class ProductController extends Controller
         $col_name = null;
         $query = null;
         $seller_id = null;
+        $principal_id = null;
         $sort_search = null;
         $products = Product::orderBy('created_at', 'desc')->where('auction_product', 0)->where('wholesale_product', 0);
         if ($request->has('user_id') && $request->user_id != null) {
             $products = $products->where('user_id', $request->user_id);
             $seller_id = $request->user_id;
+        }
+        if($request->has('principal_id') && $request->principal_id != "") {
+            $products = $products->where('principle_id', $request->principal_id);
+            $principal_id = $request->principal_id;
         }
         if ($request->search != null) {
             $sort_search = $request->search;
@@ -148,7 +159,7 @@ class ProductController extends Controller
         $products = $products->paginate(15);
         $type = 'All';
 
-        return view('backend.product.products.index', compact('products', 'type', 'col_name', 'query', 'seller_id', 'sort_search'));
+        return view('backend.product.products.index', compact('products', 'type', 'col_name', 'query', 'seller_id', 'principal_id', 'sort_search'));
     }
 
     /**
@@ -187,47 +198,73 @@ class ProductController extends Controller
      * @return \Illuminate\Http\Response
      */
     public function store(ProductRequest $request)
-    {
-        $product = $this->productService->store($request->except([
-            '_token', 'sku', 'choice', 'tax_id', 'tax', 'tax_type', 'flash_deal_id', 'flash_discount', 'flash_discount_type'
-        ]));
-
-        $request->merge(['product_id' => $product->id]);
-
-        //VAT & Tax
-        if($request->tax_id) {
-            $this->productTaxService->store($request->only([
-                'tax_id', 'tax', 'tax_type', 'product_id'
+    {   
+        try{
+            DB::beginTransaction();
+        
+            $product = $this->productService->store($request->except([
+                '_token', 'sku', 'choice', 'tax_id', 'tax', 'tax_type', 'flash_deal_id', 'flash_discount', 'flash_discount_type'
             ]));
+
+            $request->merge(['product_id' => $product->id]);
+            \Log::info('testing');
+            $productlog = ProductLog::create([
+                'product_id' => $product->id,
+                'user_id' => auth()->check() ? auth()->id() : null, // Check if the user is authenticated
+            
+            ]);
+
+            \Log::info('ProductLog: ' . $productlog);
+
+            //VAT & Tax
+            if($request->tax_id) {
+                $this->productTaxService->store($request->only([
+                    'tax_id', 'tax', 'tax_type', 'product_id'
+                ]));
+            }
+
+            // Capping  
+            if($request->enable_capping != null){
+                $this->productCappingService->store($request->only([
+                    'enable_capping','capping_start_date', 'capping_end_date', 'capping_qty',
+                ]), $product);
+            }
+            
+            //Flash Deal
+            $this->productFlashDealService->store($request->only([
+                'flash_deal_id', 'flash_discount', 'flash_discount_type'
+            ]), $product);
+
+            //Product Stock
+            $this->productStockService->store($request->only([
+                'colors_active', 'colors', 'choice_no', 'unit_price', 'sku', 'current_stock', 'product_id'
+            ]), $product);
+
+            // Product Translations
+            $request->merge(['lang' => env('DEFAULT_LANGUAGE')]);
+
+            if($request->lang == null){
+                $request->merge(['lang' => 'en']);
+            }
+
+            ProductTranslation::create($request->only([
+                'lang', 'name', 'unit', 'description', 'product_id'
+            ]));
+
+            DB::commit();
+
+            flash(translate('Product has been inserted successfully'))->success();
+                
+            Artisan::call('view:clear');
+            Artisan::call('cache:clear');
+
+            return redirect()->route('products.admin');
         }
-
-        //Flash Deal
-        $this->productFlashDealService->store($request->only([
-            'flash_deal_id', 'flash_discount', 'flash_discount_type'
-        ]), $product);
-
-        //Product Stock
-        $this->productStockService->store($request->only([
-            'colors_active', 'colors', 'choice_no', 'unit_price', 'sku', 'current_stock', 'product_id'
-        ]), $product);
-
-        // Product Translations
-        $request->merge(['lang' => env('DEFAULT_LANGUAGE')]);
-
-        if($request->lang == null){
-            $request->merge(['lang' => 'en']);
+        catch(\Exception $e) {
+            DB::rollback();
+            flash(translate('Some Error Occured : '.$e->getMessage()))->error();
+            return back();
         }
-
-        ProductTranslation::create($request->only([
-            'lang', 'name', 'unit', 'description', 'product_id'
-        ]));
-
-        flash(translate('Product has been inserted successfully'))->success();
-
-        Artisan::call('view:clear');
-        Artisan::call('cache:clear');
-
-        return redirect()->route('products.admin');
     }
 
     /**
@@ -298,6 +335,8 @@ class ProductController extends Controller
     public function update(ProductRequest $request, Product $product)
     {
         try{
+            DB::beginTransaction();
+
             //Product
             $product = $this->productService->update($request->except([
                 '_token', 'sku', 'choice', 'tax_id', 'tax', 'tax_type', 'flash_deal_id', 'flash_discount', 'flash_discount_type'
@@ -313,10 +352,17 @@ class ProductController extends Controller
                 'colors_active', 'colors', 'choice_no', 'unit_price', 'sku', 'current_stock', 'product_id'
             ]), $product);
 
+            $productlog = ProductLog::create([
+                'product_id' => $product->id,
+                'user_id' => auth()->check() ? auth()->id() : null, // Check if the user is authenticated
+              
+            ]);
+    
+            \Log::info('ProductLog: ' . $productlog);
             //Flash Deal
             $this->productFlashDealService->store($request->only([
                 'flash_deal_id', 'flash_discount', 'flash_discount_type'
-            ]), $product);
+            ]), $product);            
 
             //VAT & Tax
             if ($request->tax_id) {
@@ -324,6 +370,13 @@ class ProductController extends Controller
                 $this->productTaxService->store($request->only([
                     'tax_id', 'tax', 'tax_type', 'product_id'
                 ]));
+            }
+
+            // Capping  
+            if($request->enable_capping != null){
+                $this->productCappingService->store($request->only([
+                    'enable_capping','capping_start_date', 'capping_end_date', 'capping_qty',
+                ]), $product);
             }
 
             if($request->lang == null){
@@ -338,19 +391,19 @@ class ProductController extends Controller
                     'name', 'unit', 'description'
                 ])
             );
-
+            
+            DB::commit();
             flash(translate('Product has been updated successfully'))->success();
 
             Artisan::call('view:clear');
             Artisan::call('cache:clear');
-
+            
             return back();
         }
         catch (\Exception $e){
-            return response()->json([
-                'error'=>$e->getMessage(),
-                'stacktrace'=>$e->getTrace(),
-            ]);
+            DB::rollback();
+            flash(translate('Some Error Occured : '.$e->getMessage()))->error();
+            return back();
         }
     }
 
@@ -367,6 +420,7 @@ class ProductController extends Controller
         $product->product_translations()->delete();
         $product->stocks()->delete();
         $product->taxes()->delete();
+        $product->capping()->delete();
 
         if (Product::destroy($id)) {
             Cart::where('product_id', $id)->delete();

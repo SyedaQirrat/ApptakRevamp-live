@@ -25,26 +25,29 @@ class PasswordResetController extends Controller
 
         if (!$user) {
             return response()->json([
-                'result' => false,
-                'message' => translate('User is not found')], 404);
+                'RESULT' => 'Failure',
+                'STATUS_CODE' => '0',
+                'STATUS_MESSAGE' => translate('User not found'),
+            ], 404);
         }
 
         if ($user) {
-            $user->verification_code = rand(100000, 999999);
-            $user->save();
-            if ($request->send_code_by == 'phone') {
-
-                $otpController = new OTPVerificationController();
-                $otpController->send_code($user);
-            } else {
-                $user->notify(new AppEmailVerificationNotification());
-            }
+            $user->update(['verification_code' => rand(100000, 999999)]);
+            $otpController = new OTPVerificationController();
+            $otpController->send_code($user);
+            
+            // if ($request->send_code_by == 'phone') {} 
+            // else {
+            //     $user->notify(new AppEmailVerificationNotification());
+            // }
+            
+            return response()->json([
+                'RESULT' => 'Succeed',
+                'STATUS_CODE' => '1',
+                'STATUS_MESSAGE' => translate('code sent'),
+            ], 200);
         }
 
-        return response()->json([
-            'result' => true,
-            'message' => translate('A code is sent')
-        ], 200);
     }
 
     public function confirmReset(Request $request)
@@ -52,17 +55,21 @@ class PasswordResetController extends Controller
         $user = User::where('verification_code', $request->verification_code)->first();
 
         if ($user != null) {
-            $user->verification_code = null;
-            $user->password = Hash::make($request->password);
-            $user->save();
+            $user->update([
+                'verification_code' => null,
+                'password' => Hash::make($request->password),
+            ]);
             return response()->json([
-                'result' => true,
-                'message' => translate('Your password is reset.Please login'),
+                'RESULT' => 'Succeed',
+                'STATUS_CODE' => '1',
+                'STATUS_MESSAGE' => translate('Your password is reset. Please login'),                
             ], 200);
-        } else {
+        }
+        else {
             return response()->json([
-                'result' => false,
-                'message' => translate('No user is found'),
+                'RESULT' => 'Succeed',
+                'STATUS_CODE' => '1',
+                'STATUS_MESSAGE' => translate('User not found'),
             ], 200);
         }
     }
@@ -78,9 +85,12 @@ class PasswordResetController extends Controller
 
 
         if (!$user) {
-            return response()->json([
-                'result' => false,
-                'message' => translate('User is not found')], 404);
+         
+                return response()->json([
+                    'RESULT' => 'Succeed',
+                    'STATUS_CODE' => '1',
+                    'STATUS_MESSAGE' => "User is not found",                
+                ], 200);
         }
 
         $user->verification_code = rand(100000, 999999);
@@ -93,11 +103,12 @@ class PasswordResetController extends Controller
             $otpController->send_code($user);
         }
 
-
-
         return response()->json([
-            'result' => true,
-            'message' => translate('A code is sent again'),
+            'RESULT' => 'Succeed',
+            'STATUS_CODE' => '1',
+            'STATUS_MESSAGE' => "A code is sent again",                
         ], 200);
+
+   
     }
 }

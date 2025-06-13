@@ -66,7 +66,6 @@ class ForgotPasswordController extends Controller
                 }
 
                 return view('otp_systems.frontend.auth.passwords.reset_with_phone')->with(['type'=>'email','email'=>$request->email]);
-                // return view('auth.passwords.reset');
             }
             else {
                 flash(translate('No account exists with this email'))->error();
@@ -75,12 +74,13 @@ class ForgotPasswordController extends Controller
         }
         else{
             $phone = "+{$request['country_code']}{$request['phone']}";
+            $phone = str_replace(" ", "", $phone);
             $user = User::where('phone', $phone)->first();
             if ($user != null) {
                 $user->verification_code = rand(100000,999999);
                 $user->save();
                 SmsUtility::password_reset($user);
-                // return view('otp_systems.frontend.auth.passwords.reset_with_phone')->with(['type'=>'phone','phone'=>$request['phone'],'country_code'=>$request['country_code']]);
+                return view('otp_systems.frontend.auth.passwords.reset_with_phone')->with(['type'=>'phone','phone'=>$request['phone'],'country_code'=>$request['country_code']]);
             }
             else {
                 flash(translate('No account exists with this phone number'))->error();

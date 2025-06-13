@@ -41,6 +41,7 @@ class BrandController extends Controller
      */
     public function create()
     {
+        return view('backend.product.brands.create');
     }
 
     /**
@@ -51,31 +52,50 @@ class BrandController extends Controller
      */
     public function store(Request $request)
     {
-        $request->lang = 'en';
-        $brand = new Brand;
-        $brand->name = $request->name;
-        $brand->meta_title = $request->meta_title;
-        $brand->meta_description = $request->meta_description;
-        if ($request->slug != null) {
-            $brand->slug = str_replace(' ', '-', $request->slug);
-        }
-        else {
-            $brand->slug = preg_replace('/[^A-Za-z0-9\-]/', '', str_replace(' ', '-', $request->name)).'-'.Str::random(5);
-        }
+        try{
+            $request->lang = 'en';
+            $brand = new Brand;
+            $brand->name = $request->name;
+            $brand->meta_title = $request->meta_title;
+            $brand->meta_description = $request->meta_description;
+            if ($request->slug != null) {
+                $brand->slug = str_replace(' ', '-', $request->slug);
+            }
+            else {
+                $brand->slug = preg_replace('/[^A-Za-z0-9\-]/', '', str_replace(' ', '-', $request->name)).'-'.Str::random(5);
+            }
+            $brand->logo = $request->logo;
 
-        $brand->logo = $request->logo;
-        $brand->save();
+            if($request->enable_capping == "1"){
+                $brand->enable_capping = "1";
+                $brand->capping_start_date = $request->capping_start_date;
+                $brand->capping_end_date = $request->capping_end_date;
+                $brand->capping_quantity = $request->capping_quantity;
+            }
+            else if($request->enable_capping == "0"){
+                $brand->enable_capping = "0";
+                $brand->capping_start_date = null;
+                $brand->capping_end_date = null;
+                $brand->capping_quantity = null;
+            }
+            $brand->save();
+            
 
-        $brand_translation = BrandTranslation::firstOrNew(['lang' => env('DEFAULT_LANGUAGE'), 'brand_id' => $brand->id]);
-        $brand_translation->name = $request->name;
-        $brand_translation->save();
+            $brand_translation = BrandTranslation::firstOrNew(['lang' => env('DEFAULT_LANGUAGE'), 'brand_id' => $brand->id]);
+            $brand_translation->name = $request->name;
+            $brand_translation->save();
 
-        if($request->call_type == 'ajax'){
-            return response()->json(['status' => true, 'msg'=>'Brand has been created successfully', 'data'=>$brand]);
+            if($request->call_type == 'ajax'){
+                return response()->json(['status' => true, 'msg'=>'Brand has been created successfully', 'data'=>$brand]);
+            }
+            else{   
+                flash(translate('Brand has been inserted successfully'))->success();
+                return redirect()->route('brands.index');
+            }
         }
-        else{   
-            flash(translate('Brand has been inserted successfully'))->success();
-            return redirect()->route('brands.index');
+        catch(\Exception $e){
+            flash(translate('Some Error Occured: '.$e->getMessage()))->error();
+            return redirect()->back();
         }
     }
 
@@ -126,6 +146,18 @@ class BrandController extends Controller
             $brand->slug = preg_replace('/[^A-Za-z0-9\-]/', '', str_replace(' ', '-', $request->name)).'-'.Str::random(5);
         }
         $brand->logo = $request->logo;
+        if($request->enable_capping == "1"){
+            $brand->enable_capping = "1";
+            $brand->capping_start_date = $request->capping_start_date;
+            $brand->capping_end_date = $request->capping_end_date;
+            $brand->capping_quantity = $request->capping_quantity;
+        }
+        else if($request->enable_capping == "0"){
+            $brand->enable_capping = "0";
+            $brand->capping_start_date = null;
+            $brand->capping_end_date = null;
+            $brand->capping_quantity = null;
+        }
         $brand->save();
 
         $brand_translation = BrandTranslation::firstOrNew(['lang' => $request->lang, 'brand_id' => $brand->id]);

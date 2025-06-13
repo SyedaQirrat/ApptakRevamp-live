@@ -45,6 +45,8 @@
         <meta property="og:site_name" content="{{ env('APP_NAME') }}" />
         <meta property="fb:app_id" content="{{ env('FACEBOOK_PIXEL_ID') }}">
     @endif
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css"> 
+
 
     <!-- Favicon -->
     <link rel="icon" href="{{ uploaded_asset(get_setting('site_icon')) }}">
@@ -221,12 +223,17 @@
     <!-- End Facebook Pixel Code -->
 @endif
 
+
+
 @php
     echo get_setting('header_script');
 @endphp
-
+ 
 </head>
 <body>
+
+
+   
     <!-- aiz-main-wrapper -->
     <div class="aiz-main-wrapper d-flex flex-column">
 

@@ -41,7 +41,7 @@ class NotificationUtility
         $array['user'] = $user;
         $array['subject'] = translate('Verification of New Email for your APPTAK Account!');
         $array['title'] = translate('Hi').' '.$user->name;
-        $array['description'] = ''.translate("The verification code for your new email verification is: ").$user->verification_code;
+        $array['description'] = ''.translate("The verification code for your new email verification is: ").$user->verification_code.'. '.translate("Verify your account with the following code, and then join Apptak and buy anything you need.").'';
         $array['from'] = env('MAIL_FROM_ADDRESS');
         try {
             Mail::to($new_email)->send(new EmailManager($array));
@@ -58,7 +58,7 @@ class NotificationUtility
         $array['order'] = $order;
         $array['subject'] = translate('Thank you for your purchase from APPTAK! (Order Confirmation)');
         $array['from'] = env('MAIL_FROM_ADDRESS');
-        //try {
+        try {
             Mail::to($order->user->email)->send(new PlaceOrderEmailManager($array));
             $array['view'] = 'emails.invoice';
             foreach($order->orders as $order){
@@ -66,10 +66,10 @@ class NotificationUtility
                 $array['subject'] = translate('A new order has been placed') . ' - ' . $order->code;
                 Mail::to($order->orderDetails->first()->product->user->email)->send(new InvoiceEmailManager($array));
             }
-        //} 
-        //catch (\Exception $e) {
-        //  \Log::info(json_encode($e));
-        //}
+        } 
+        catch (\Exception $e) {
+            \Log::info(json_encode($e));
+        }
 
         if (addon_is_activated('otp_system') && SmsTemplate::where('identifier', 'order_placement')->first()->status == 1) {
             try {

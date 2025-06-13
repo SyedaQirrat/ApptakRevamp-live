@@ -4,14 +4,7 @@
 
     @if($flash_deal->status == 1 && strtotime(date('Y-m-d H:i:s')) <= $flash_deal->end_date) 
     <div style="background-color:{{ $flash_deal->background_color }}">
-        <section class="text-center mb-5">
-            <img
-                src="{{ static_asset('assets/img/placeholder-rect.jpg') }}"
-                data-src="{{ uploaded_asset($flash_deal->banner) }}"
-                alt="{{ $flash_deal->title }}"
-                class="img-fit w-100 lazyload"
-            >
-        </section>
+        
         <section class="mb-4">
             <div class="container">
                 <div class="text-center my-4 text-{{ $flash_deal->text_color }}">

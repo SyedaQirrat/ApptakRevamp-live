@@ -8,7 +8,11 @@ use Cache;
 use App\Models\Shop;
 use App\Models\Color;
 use App\Models\Product;
+use App\Models\Category;
+use App\Models\Division;
+use App\Models\Principal;
 use App\Models\FlashDeal;
+use App\Models\FlashDealProduct;
 use Illuminate\Http\Request;
 use App\Utility\SearchUtility;
 use App\Utility\CategoryUtility;
@@ -21,14 +25,59 @@ use App\Models\CustomerProduct;
 
 class ProductController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        return new ProductMiniCollection(Product::latest()->paginate(10));
+        $limit = $request->input('limit', 50); // Default 50
+        $limit = is_numeric($limit) && $limit > 0 ? (int)$limit : 50; 
+
+        $keyword = $request->input('keyword');
+
+        if (!empty($keyword)) {
+            $products = Product::query()->where('published', 1); // Ensure only active products are fetched
+
+            // Search by flash deal slug            
+            if ($flashDeal = FlashDeal::where('slug', $keyword)->first()) {
+                $productIds = FlashDealProduct::where('flash_deal_id',$flashDeal->id)->pluck('product_id');
+                $products->whereIn('id', $productIds);
+            }
+
+            // Search by division name
+            else if ($division = Division::where('name', 'LIKE', "%{$keyword}%")->first()) {
+                $products->where('division_id', $division->id);
+                // return $products->count();
+            }
+
+            // Search by category slug
+            elseif ($category = Category::where('slug', $keyword)->first()) {
+                $catIds = [];
+                if ($category->level < 2) {
+                    $catIds = CategoryUtility::children_ids($category->id);
+                } else {
+                    $catIds[] = $category->id;
+                }
+                $products->whereIn('category_id', $catIds);
+            }
+
+            // Search by brand slug
+            elseif ($brand = Principal::where('slug', $keyword)->first()) {
+                $products->where('principle_id', $brand->id);                
+            }
+            
+            else{
+                // Search by product slug
+                $products->where(function ($query) use ($keyword) {
+                    $query->where('slug', 'LIKE', "%{$keyword}%");
+                });
+            }
+            return new ProductMiniCollection($products->paginate($limit));
+        }
+
+        return new ProductMiniCollection(Product::where('published', 1)->latest()->paginate($limit));
     }
 
-    public function show($id)
+    public function show($slug)
     {
-        return new ProductDetailCollection(Product::where('id', $id)->get());
+        return new ProductDetailCollection(Product::where('slug', $slug)->where('published', '=', 1)->get());
         // if (Product::findOrFail($id)->digital==0) {
         //     return new ProductDetailCollection(Product::where('id', $id)->get());
         // }elseif (Product::findOrFail($id)->digital==1) {
@@ -70,7 +119,7 @@ class ProductController extends Controller
 
     public function brand($id, Request $request)
     {
-        $products = Product::where('brand_id', $id)->physical();
+        $products = Product::where('principle_id', $id)->physical();
         if ($request->name != "" || $request->name != null) {
             $products = $products->where('name', 'like', '%' . $request->name . '%');
         }
@@ -80,10 +129,9 @@ class ProductController extends Controller
 
     public function todaysDeal()
     {
-        return Cache::remember('app.todays_deal', 86400, function () {
-            $products = Product::where('todays_deal', 1)->physical();
-            return new ProductMiniCollection(filter_products($products)->limit(20)->latest()->get());
-        });
+            $products = Product::where('todays_deal', 1)->get();
+            return new ProductMiniCollection($products);
+        
     }
 
     public function flashDeal()
@@ -107,15 +155,32 @@ class ProductController extends Controller
     }
 
     
-
-    public function bestSeller()
+    public function bestSeller(Request $request)
     {
-        return Cache::remember('app.best_selling_products', 86400, function () {
-            $products = Product::orderBy('num_of_sale', 'desc')->physical();
-            return new ProductMiniCollection(filter_products($products)->limit(20)->get());
+        // Retrieve 'limit' and 'page' parameters from the request, with default values
+        $limit = $request->input('limit', 50); // Default to 50 if 'limit' is not provided
+        $page = $request->input('page', 1);   // Default to 1 if 'page' is not provided
+    
+        // Validate that 'limit' is a positive integer
+        $limit = is_numeric($limit) && $limit > 0 ? (int)$limit : 50;
+    
+        // Validate that 'page' is a positive integer
+        $page = is_numeric($page) && $page > 0 ? (int)$page : 1;
+    
+        // Cache key should include 'limit' and 'page' to ensure unique results
+        $cacheKey = "app.best_selling_products.limit_{$limit}.page_{$page}";
+    
+        return Cache::remember($cacheKey, 86400, function () use ($limit, $page) {
+            // Fetch products and apply pagination
+            $products = Product::orderBy('num_of_sale', 'desc')
+                ->physical()
+                ->paginate($limit, ['*'], 'page', $page); // Explicitly pass the page number
+    
+            return new ProductMiniCollection(filter_products($products));
         });
     }
-
+    
+    
     public function related($id)
     {
         return Cache::remember("app.related_products-$id", 86400, function () use ($id) {

@@ -17,21 +17,25 @@ class PurchaseHistoryController extends Controller
 {
     public function index(Request $request)
     {
-        $order_query = Order::query();
-        if ($request->payment_status != "" || $request->payment_status != null) {
-            $order_query->where('payment_status', $request->payment_status);
-        }
-        if ($request->delivery_status != "" || $request->delivery_status != null) {
-            $delivery_status = $request->delivery_status;
-            $order_query->whereIn("id", function ($query) use ($delivery_status) {
-                $query->select('order_id')
-                    ->from('order_details')
-                    ->where('delivery_status', $delivery_status);
-            });
-        }
-        return new PurchaseHistoryMiniCollection($order_query->where('user_id', auth()->user()->id)->latest()->paginate(5));
-    }
+        $limit = $request->input('limit', 50); // Default 50
 
+        // Ensure limit is a positive integer
+        $limit = is_numeric($limit) && $limit > 0 ? (int)$limit : 50;
+        
+        // if ($request->payment_status != "" || $request->payment_status != null) {
+        //     $order_query->where('payment_status', $request->payment_status);
+        // }
+        // if ($request->delivery_status != "" || $request->delivery_status != null) {
+        //     $delivery_status = $request->delivery_status;
+        //     $order_query->whereIn("id", function ($query) use ($delivery_status) {
+        //         $query->select('order_id')
+        //             ->from('order_details')
+        //             ->where('delivery_status', $delivery_status);
+        //     });
+        // }
+        
+        return new PurchaseHistoryMiniCollection(Order::with('orderDetails')->where('user_id', $request->user_id)->paginate($limit));
+    }
     public function details($id)
     {
         $order_detail = Order::where('id', $id)->where('user_id', auth()->user()->id)->get();

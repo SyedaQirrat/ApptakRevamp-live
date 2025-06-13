@@ -4,28 +4,76 @@ namespace App\Http\Resources\V2;
 
 use Carbon\Carbon;
 use Illuminate\Http\Resources\Json\ResourceCollection;
-
+use App\Models\Principal;
 class PurchaseHistoryMiniCollection extends ResourceCollection
 {
     public function toArray($request)
     {
         return [
-            'data' => $this->collection->map(function($data) {
+            'RESULT'=> "Succeed",
+            'STATUS_CODE'=>"1",
+            'STATUS_MESSAGE'=>"Execution was successful. You can proceed",
+            'data' => $this->collection->map(function ($data) {
+                $shippingAddress = json_decode($data->shipping_address);
+                $subtotal = 0;
+                $discount = 0;
+                $shipping = 0;
+                $tax = 0;
+                $netTotal = 0;
+                $order_items = [];                 
+                if($data->orderDetails != null && count($data->orderDetails) > 0){
+                    foreach($data->orderDetails as $key => $value){
+                        $subtotal += $value->price * $value->quantity;
+                        $shipping += (float)$value->shipping_cost;
+                        $principal = 'N/A';
+                        if (!empty($value->product->principle_id)) {
+                            $principal = Principal::where('id', $value->product->principle_id)->value('name') ?? 'N/A';
+                        }
+
+                        $order_items[] = [
+                            'id' => $data->id,
+                            'product_id' => $value->product_id,
+                            'variant' => $value->variation,
+                            'name' => $value->product->getTranslation('name'),
+                            'slug'=> $value->product->slug,
+                            'item_code' => $value->product->item_code,
+                            'thumbnail_image' => uploaded_asset($value->product->thumbnail_img),
+                            'brand_name' => $principal,
+                            'rating' => (double) $value->product->rating,
+                            'sales' => (integer) $value->product->num_of_sale,
+                            // 'has_discount' => home_base_price($value->product, false) != home_discounted_base_price($value->product, false),
+                            // 'discount' => "-" . discount_in_percentage($value->product) . "%",
+                            // 'stroked_price' => home_base_price($value->product),
+                            // 'main_price' => home_discounted_base_price($value->product),
+                            'stock' => $value->product->current_stock,
+                            'quantity' => $value->quantity,
+                           'price' => single_price($value->price/$value->quantity),
+                            'total' => $value->price ,
+                        ];
+                    }
+                    $netTotal = $subtotal + $shipping;
+                }
+
                 return [
                     'id' => $data->id,
-                    'code' => $data->code,
-                    'user_id' => intval($data->user_id),
-                    'payment_type' => ucwords(str_replace('_', ' ', $data->payment_type)) ,
-                    'payment_status' => $data->payment_status,
-                    'payment_status_string' => ucwords(str_replace('_', ' ', $data->payment_status)),
+                    'user_id' => $data->user_id,
+                    'guest_id' => $data->guest_id,
+                    'additional_info' => $data->additional_info,
+                    'shipping_type'  => $data->shipping_type,
+                    'payment_type' => $data->payment_type,
                     'delivery_status' => $data->delivery_status,
-                    'delivery_status_string' => $data->delivery_status == 'pending'? "Order Placed" : ucwords(str_replace('_', ' ',  $data->delivery_status)),
-                    'grand_total' => format_price($data->grand_total) ,
-                    'date' => Carbon::createFromTimestamp($data->date)->format('d-m-Y'),
-                    'links' => [
-                        'details' => ''
-                    ]
-                ];
+                    'payment_status' => $data->payment_status,
+                    'code' => $data->code,
+                    'combined_order_id' =>  $data->combined_order_id,
+                    'shipping_address' => $shippingAddress,
+                    'order_items' => $order_items,
+                    'subtotal' => $subtotal,
+                    'discount' => $discount,
+                    'shipping' => $shipping,
+                    'tax' => $tax,
+                    'net_total' => $netTotal,
+                    'created_at' => $data->created_at->format('Y-m-d H:i:s'),
+                ];                
             })
         ];
     }

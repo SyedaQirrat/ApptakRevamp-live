@@ -9,6 +9,7 @@ use App\Models\Category;
 use App\Models\Division;
 use App\Models\ParentCategory;
 use App\Models\Brand;
+use App\Models\Principal;
 use App\Models\Color;
 use App\Models\Shop;
 use App\Models\Attribute;
@@ -40,6 +41,10 @@ class SearchController extends Controller
         elseif ($request->brand != null) {
             $brand_id = (Brand::where('slug', $request->brand)->first() != null) ? Brand::where('slug', $request->brand)->first()->id : null;
             $conditions = array_merge($conditions, ['brand_id' => $brand_id]);
+        }
+        elseif ($request->principal != null) {
+            $principal_id = (Principal::where('slug', $request->principal)->first() != null) ? Principal::where('slug', $request->principal)->first()->id : null;
+            $conditions = array_merge($conditions, ['principle_id' => $principal_id]);
         }
 
         // if ($seller_id != null) {
@@ -88,28 +93,61 @@ class SearchController extends Controller
             $searchController = new SearchController;
             $searchController->store($request);
 
-            // $products->where(function ($q) use ($query) {
-            //     foreach (explode(' ', trim($query)) as $word) {
-            //         $q->where('name', 'like', '%' . $word . '%')
-            //             ->orWhere('tags', 'like', '%' . $word . '%')
-            //             ->orWhereHas('product_translations', function ($q) use ($word) {
-            //                 $q->where('name', 'like', '%' . $word . '%');
-            //             })
-            //             ->orWhereHas('stocks', function ($q) use ($word) {
-            //                 $q->where('sku', 'like', '%' . $word . '%');
-            //             });
-            //     }
-            // });
+            $products->where(function ($q) use ($query) {
+                foreach (explode(' ', trim($query)) as $word) {
+                    $q->whereRaw('LOWER(name) LIKE ?', ['%' . strtolower($word) . '%'])
+                    ->orWhereHas('principal', function ($q) use ($word) {
+                        $q->whereRaw('LOWER(name) LIKE ?', ['%' . strtolower($word) . '%']);
+                    })
+                    ->orWhere(function ($q) use ($word) {
+                        $q->whereDoesntHave('principal')
+                        ->whereHas('category', function ($q) use ($word) {
+                            $q->whereRaw('LOWER(name) LIKE ?', ['%' . strtolower($word) . '%']);
+                        });
+                    })
+                    ->orWhere(function ($q) use ($word) {
+                        $q->whereDoesntHave('principal')
+                        ->whereDoesntHave('category')
+                        ->whereHas('brand', function ($q) use ($word) {
+                            $q->whereRaw('LOWER(name) LIKE ?', ['%' . strtolower($word) . '%']);
+                        });
+                    });
+                    // $q->whereRaw('LOWER(name) LIKE ?', ['%' . strtolower($word) . '%'])
+                    // ->orWhereHas('principal', function ($q) use ($word) {
+                    //     $q->whereRaw('LOWER(name) LIKE ?', ['%' . strtolower($word) . '%']);
+                    // })
+                    // ->orWhereHas('category', function ($q) use ($word) {
+                    //     $q->whereRaw('LOWER(name) LIKE ?', ['%' . strtolower($word) . '%']);
+                    // })
+                    // ->orWhereHas('brand', function ($q) use ($word) {
+                    //     $q->whereRaw('LOWER(name) LIKE ?', ['%' . strtolower($word) . '%']);
+                    // });
+                    
+                    
+                    
+                    
+                    
+                    
+                    // ->orWhere('tags', 'like', '%' . $word . '%')
+                    // ->orWhereHas('product_translations', function ($q) use ($word) {
+                    //     $q->where('name', 'like', '%' . $word . '%');
+                    // })
+                    // ->orWhereHas('stocks', function ($q) use ($word) {
+                    //     $q->where('sku', 'like', '%' . $word . '%');
+                    // });
+                }
+            });
 
-            $case1 = $query . '%';
-            $case2 = '%' . $query . '%';
+            // $case1 = $query . '%';
+            // $case2 = '%' . $query . '%';
 
             // $products->orderByRaw("CASE 
             //     WHEN name LIKE '$case1' THEN 1 
             //     WHEN name LIKE '$case2' THEN 2 
             //     ELSE 3 
             //     END");
-            $products->where('name', 'LIKE', '%'.$case2.'%');
+
+            // $products->where('name', 'LIKE', '%'.$case2.'%');
             
         }
 
@@ -155,9 +193,10 @@ class SearchController extends Controller
         }
 
         $products_brands = Brand::whereIn('id',$products->pluck('brand_id'))->get();
+        $product_principals = Principal::whereIn('id',$products->pluck('principle_id'))->get();
         //  $products = filter_products($products)->with('taxes')->paginate(12)->appends(request()->query());
         $products = $products->paginate(12);
-        return view('frontend.product_listing', compact('products', 'products_brands','query', 'category_id', 'parentcategories', 'brand_id', 'sort_by', 'seller_id', 'min_price', 'max_price', 'attributes', 'selected_attribute_values', 'colors', 'selected_color', 'main_image','principal'));
+        return view('frontend.product_listing', compact('products', 'products_brands', 'product_principals','query', 'category_id', 'parentcategories', 'brand_id', 'sort_by', 'seller_id', 'min_price', 'max_price', 'attributes', 'selected_attribute_values', 'colors', 'selected_color', 'main_image','principal'));
     }
 
     public function listing(Request $request)
@@ -189,6 +228,15 @@ class SearchController extends Controller
         $brand = Brand::where('slug', $brand_slug)->first();
         if ($brand != null) {
             return $this->index($request, null, $brand->id);
+        }
+        abort(404);
+    }
+    
+    public function listingByPrincipal(Request $request, $principal_slug)
+    {
+        $principal = Principal::where('slug', $principal_slug)->first();
+        if ($principal != null) {
+            return $this->index($request, null, $principal->id, false, null, true);
         }
         abort(404);
     }
@@ -257,22 +305,40 @@ class SearchController extends Controller
                         $q->orWhere('name', 'like', '%' . $word . '%');
                     }
                 })
-                ->orWhere(function ($q) use ($words) {
+                // ->orWhere(function ($q) use ($words) {
+                //     foreach ($words as $word) {
+                //         $q->orWhere('tags', 'like', '%' . $word . '%');
+                //     }
+                // })
+                // ->orWhereHas('product_translations', function ($q) use ($words) {
+                //     foreach ($words as $word) {
+                //         $q->orWhere('name', 'like', '%' . $word . '%');
+                //     }
+                // })
+                // ->orWhereHas('stocks', function ($q) use ($words) {
+                //     foreach ($words as $word) {
+                //         $q->orWhere('sku', 'like', '%' . $word . '%');
+                //     }
+                // })
+                ->orWhereHas('principal', function ($q) use ($words) {
                     foreach ($words as $word) {
-                        $q->orWhere('tags', 'like', '%' . $word . '%');
+                        $q->whereRaw('LOWER(name) LIKE ?', ['%' . strtolower($word) . '%']);
                     }
                 })
-                ->orWhereHas('product_translations', function ($q) use ($words) {
+                ->orWhereHas('category', function ($q) use ($words) {
                     foreach ($words as $word) {
-                        $q->orWhere('name', 'like', '%' . $word . '%');
+                        $q->whereRaw('LOWER(name) LIKE ?', ['%' . strtolower($word) . '%']);
                     }
                 })
-                ->orWhereHas('stocks', function ($q) use ($words) {
+                ->orWhereHas('brand', function ($q) use ($words) {
                     foreach ($words as $word) {
-                        $q->orWhere('sku', 'like', '%' . $word . '%');
+                        $q->whereRaw('LOWER(name) LIKE ?', ['%' . strtolower($word) . '%']);
                     }
                 });
             });
+        
+        
+
 
         $case1 = $query . '%';
         $case2 = '%' . $query . '%';

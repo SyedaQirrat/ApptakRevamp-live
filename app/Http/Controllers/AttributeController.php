@@ -77,10 +77,15 @@ class AttributeController extends Controller
      */
     public function show($id, Request $request)
     {
+        $sort_search =null;
         $attribute = Attribute::findOrFail($id);
         $all_attribute_values = AttributeValue::with('attribute')->where('attribute_id', $id);
+        if ($request->has('search')){
+            $sort_search = $request->search;
+            $all_attribute_values = $all_attribute_values->where('value', 'like', '%'.$sort_search.'%');
+        }
         $all_attribute_values = $all_attribute_values->paginate(20);
-        return view("backend.product.attribute.attribute_value.index",compact('attribute', 'all_attribute_values'));
+        return view("backend.product.attribute.attribute_value.index",compact('attribute', 'all_attribute_values','sort_search'));
     }
 
     /**

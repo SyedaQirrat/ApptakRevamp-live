@@ -171,44 +171,54 @@ class OrderController extends Controller
      */
     public function store(Request $request)
     {
-        $orderService = new \App\Services\OrderService;
+        try{
+            $orderService = new \App\Services\OrderService;
 
-        $user = auth()->user();
+            $user = auth()->user();
 
-        if (!$orderService->checkMinimumOrderAmount($user)) {
-            // If the minimum order amount constraint is not met, handle accordingly.
-            flash(translate('Your cart is empty'))->warning();
-            return redirect()->route('home');
-        }
+            if (!$orderService->checkMinimumOrderAmount($user)) {
+                // If the minimum order amount constraint is not met, handle accordingly.
+                flash(translate('Your cart is empty'))->warning();
+                return redirect()->route('home');
+            }
 
-        $cartItems = $orderService->getUserCartItems($user);
+            $cartItems = $orderService->getUserCartItems($user);
 
-        if ($cartItems->isEmpty()) {
-            // Handle the situation when the cart is empty.
-            flash(translate('Your cart is empty'))->warning();
-            return redirect()->route('home');
-        }
+            if ($cartItems->isEmpty()) {
+                // Handle the situation when the cart is empty.
+                flash(translate('Your cart is empty'))->warning();
+                return redirect()->route('home');
+            }
 
-        $shippingAddress = $orderService->prepareShippingAddress($cartItems, $user);
-        $combined_order = $orderService->createCombinedOrder($user, $shippingAddress);
-        $seller_products = $orderService->groupProductsBySeller($cartItems);
+            // if(!$orderService->checkBrandCappingConstraint($user)){            
+            //     return redirect()->back();
+            // }
 
-        foreach ($seller_products as $owner_id => $seller_product) {
-            $seller_productsnew = $orderService->groupProductsByType($seller_product, $owner_id);
-            foreach($seller_productsnew as $seller_productnew){
-                $result = $orderService->createIndividualOrder($request, $combined_order, $seller_productnew, false, $user, $owner_id);
-                if($result['status'] == false){
-                    flash($result['message'])->warning();
-                    return redirect()->route('cart')->send();
+            $shippingAddress = $orderService->prepareShippingAddress($cartItems, $user);
+            $combined_order = $orderService->createCombinedOrder($user, $shippingAddress);
+            $seller_products = $orderService->groupProductsBySeller($cartItems);
+
+            foreach ($seller_products as $owner_id => $seller_product) {
+                $seller_productsnew = $orderService->groupProductsByType($seller_product, $owner_id);
+                foreach($seller_productsnew as $seller_productnew){
+                    $result = $orderService->createIndividualOrder($request, $combined_order, $seller_productnew, false, $user, $owner_id);
+                    if($result['status'] == false){
+                        flash($result['message'])->warning();
+                        return redirect()->route('cart')->send();
+                    }
                 }
             }
+
+            self::post_order_on_mnp($combined_order,$cartItems,$shippingAddress,$request);
+
+            Cart::where('user_id', $user->id)->delete();
+
+            $request->session()->put('combined_order_id', $combined_order->id);
         }
-
-        self::post_order_on_mnp($combined_order,$cartItems,$shippingAddress,$request);
-
-        Cart::where('user_id', $user->id)->delete();
-
-        $request->session()->put('combined_order_id', $combined_order->id);
+        catch(\Exception $e){
+            flash(translate('Something went wrong. Please try again later. '.$e->getMessage()))->error();
+            return redirect()->back();
+        }
     }
 
     /**
@@ -976,38 +986,21 @@ class OrderController extends Controller
 
     public function post_order_on_mnp($combined_order = null,$cartItems = [],$shipping_address = null,$request = null){
         try{
-            
+            \Log::error('Start Posting Order to MNP');
             $jwtToken = get_token_post_mnp();
-            
+            \Log::error('MNP Token:'. $jwtToken);
             if($jwtToken != null){
-                
-                // $canDelivered = true;
                 $address = '';
                 $mnp_depo = '';
                 
+                $addressDetail = Address::where('id', $cartItems->first()->address_id)->first();
                 if ($shipping_address != null) {
-                    // $location = json_decode($order->shipping_info);
-                    // if(isset($location->deliverDate)){
-                    //     $deliveryDate = \Carbon\Carbon::parse($location->deliverDate)->startOfDay();
-                    //     $currentDate = \Carbon\Carbon::today();
-                    //     $daysDifference = $currentDate->diffInDays($deliveryDate);
-                    //     if($daysDifference >= 2){
-                    //         $canDelivered = false;
-                    //     }
-                    //     else{
-                    //         $canDelivered = true;
-                    //     }
-                    // }
-                    // else{
-                    //     $canDelivered = true;
-                    // }
-
                     $address = $shipping_address['address'].', '.$shipping_address['city'].', '.$shipping_address['state'].', '.$shipping_address['country'];
                     $mnp_depo = $shipping_address['depo_id'];
                 }
-
+                
                 $order_products = [];
-    
+                
                 $sub_total = 0.0;
                 $tax = 0.0;
                 $shipping = 0.0;
@@ -1039,24 +1032,23 @@ class OrderController extends Controller
                     ];
                 }
 
-                $user = Auth::user();
-                $carts = Cart::where('user_id', $user->id)->get();
-                $prodIds = $carts->pluck('product_id');
-                $prodDivIds = Product::whereIn('id',$prodIds)->pluck('division_id');
-                $divCharges = Division::whereIn('id',$prodDivIds)->pluck('delivery_charges')->toArray();
-                if(count($divCharges) > 1){
-                    $shipping = max($divCharges);
-                }
-                else{
-                    $shipping = $divCharges[0];
-                }
-                dd($abs);
+                // $user = Auth::user();
+                // $carts = Cart::where('user_id', $user->id)->get();
+                // $prodIds = $carts->pluck('product_id');
+                // $prodDivIds = Product::whereIn('id',$prodIds)->pluck('division_id');
+                // $divCharges = Division::whereIn('id',$prodDivIds)->pluck('delivery_charges')->toArray();
+                // if(count($divCharges) > 1){
+                //     $shipping = max($divCharges);
+                // }
+                // else{
+                //     $shipping = $divCharges[0];
+                // }
 
                 $net_total = $sub_total + $tax + $shipping;
+
                 $payload = [
-                    // "distributor"=> $mnp_depo,
-                    "distributor"=> '309',
-                    "orderNumber"=> " ". $combined_order->id ." ",
+                    "distributor"=> strval($mnp_depo),
+                    "orderNumber"=> strval($combined_order->id),
                     "orderDate"=> $combined_order->created_at->format('Y-m-d\TH:i:s'),
                     "orderTrackingNo"=> "",
                     "callID"=> 0,
@@ -1067,7 +1059,9 @@ class OrderController extends Controller
                     "cnicNo"=> "",
                     "emailID"=> $shipping_address['email'],
                     "address"=> $address,
-                    "cityID"=> 0,
+                    "areaID"=> $mnp_depo,
+                    "provinceID"=> $addressDetail->state->id,
+                    "cityID"=> $addressDetail->city->id,
                     "cityName"=> $shipping_address['city'],
                     "pspTerritoryName"=> "",
                     "territoryName"=> "",
@@ -1079,7 +1073,7 @@ class OrderController extends Controller
                     "pspRef"=> "",
                     "clinicName"=> "",
                     "division"=> "",
-                    "userEntry"=> "",
+                    "userEntry"=> strval($combined_order->user_id),
                     "comments"=> "",
                     "pspTerritoryID"=> "",
                     "requiredBy"=> "2024-10-11T13:09:00",
@@ -1091,9 +1085,6 @@ class OrderController extends Controller
                 
                 $jsonData = json_encode($payload, JSON_UNESCAPED_UNICODE);
                 
-              
-                // dd($payload,$jsonData);
-
                 $curl = curl_init();
                 curl_setopt_array($curl, array(
                     CURLOPT_URL => 'https://mnpapps-dev-pspapi.azurewebsites.net/api/Orders/PushOrder',
@@ -1113,24 +1104,178 @@ class OrderController extends Controller
                 ));
                 $response = curl_exec($curl);
                 curl_close($curl);
-
                 
                 $apiResponse = json_decode($response, true);
-                if ($apiResponse && isset($apiResponse['Order_ID'])) {
-                    $mnpId = $apiResponse['Order_ID'];
-                    $combined_order->update([
-                        "mnp_response" => $apiResponse,
+                if (isset($apiResponse['responseCode']) && $apiResponse['responseCode'] == 100) {
+                    $mnpId = $apiResponse['responseData'];
+                    $combined_order->update([                        
                         'mnp_id' => $mnpId,
                     ]);
                 }
-                else{
-                }
+
+                $combined_order->update([                        
+                    "mnp_payload" => $jsonData,
+                    "mnp_response" => $apiResponse,
+                ]);
             }
+            \Log::error('End Posting Order to MNP');
         }
         catch(\Exception $e){
+            \Log::error('Error in post_order_on_mnp: '. $e->getMessage());
             return $e->getMessage();
         }
     
+    }
+
+    public function push_order_on_mnp($order_code){
+        try{
+            $order = Order::where('code',$order_code)->first();
+            if($order != null){
+                \Log::error('Start Posting Order to MNP');
+                $jwtToken = get_token_post_mnp();
+                \Log::error('MNP Token:'. $jwtToken);
+
+                $shipping_address = json_decode($order->combined_order->shipping_address);
+                $order_details  = $order->orderDetails;
+                
+                if($jwtToken != null){
+                    $address = '';
+                    $mnp_depo = '';
+                    $addressDetail = Address::where([
+                        ['address', '=', $shipping_address['address']],
+                        ['user_id', '=', $order->user_id]
+                    ])->first();
+                    if ($shipping_address != null) {
+                        $address = $shipping_address['address'].', '.$shipping_address['city'].', '.$shipping_address['state'].', '.$shipping_address['country'];
+                        $mnp_depo = $addressDetail->area_id ?? $shipping_address['depo_id'];
+                    }
+                    
+                    $order_products = [];
+                    
+                    $sub_total = 0.0;
+                    $tax = 0.0;
+                    $shipping = 0.0;
+                    $net_total = 0.0;
+                    foreach ($order_details as $item) {
+                        $product_stock = ProductStock::where('product_id',$item->product_id)->where('variant',$item->variation)->first();
+                        $product_qty = (int) ($item->quantity ?? '1');
+                        $product_unit_price = (float) ($item->price ?? '0.0');
+                        $product_price = $product_unit_price * $product_qty;
+                        $product_unit_discount = cart_product_discount($item, $item->product);
+                        $product_discount = $product_unit_discount * $product_qty;
+                        $product_tax = (float) ($item->tax ?? '0.0');
+                        $sub_total += $product_price;
+                        $tax += $product_tax * $product_qty;
+                        $shipping += (float) $item->shipping_cost;
+                        $order_products[] = [
+                            "sku"=> $product_stock->sku,
+                            "prodID"=> $product_stock->sku,
+                            "prodName"=> $item->product->name,
+                            "buName"=> "",
+                            "pspPrice"=> $product_unit_price,
+                            "units"=> $product_qty,
+                            "freeUnits"=> 0,
+                            "amount"=> $product_price,
+                            "discount"=> $product_discount,
+                            "priceOn"=> "",
+                            "discountPer"=> $product_unit_discount,
+                            "prodGroupID"=> ""
+                        ];
+                    }
+
+                    // $user = Auth::user();
+                    // $carts = Cart::where('user_id', $user->id)->get();
+                    // $prodIds = $carts->pluck('product_id');
+                    // $prodDivIds = Product::whereIn('id',$prodIds)->pluck('division_id');
+                    // $divCharges = Division::whereIn('id',$prodDivIds)->pluck('delivery_charges')->toArray();
+                    // if(count($divCharges) > 1){
+                    //     $shipping = max($divCharges);
+                    // }
+                    // else{
+                    //     $shipping = $divCharges[0];
+                    // }
+
+                    $net_total = $sub_total + $tax + $shipping;
+
+                    $payload = [
+                        "distributor"=> strval($mnp_depo),
+                        "orderNumber"=> strval($order->combined_order->id),
+                        "orderDate"=> $order->combined_order->created_at->format('Y-m-d\TH:i:s'),
+                        "orderTrackingNo"=> "",
+                        "callID"=> 0,
+                        "patientID"=> "",
+                        "patientName"=> $shipping_address['name'],
+                        "primaryMobileNumber"=> $shipping_address['phone'],
+                        "secondaryMobileNumber"=> "",
+                        "cnicNo"=> "",
+                        "emailID"=> $shipping_address['email'],
+                        "address"=> $address,
+                        "areaID"=> $mnp_depo,
+                        "provinceID"=> $addressDetail->state->id,
+                        "cityID"=> $addressDetail->city->id,
+                        "cityName"=> $shipping_address['city'],
+                        "pspTerritoryName"=> "",
+                        "territoryName"=> "",
+                        "netAmount"=> $net_total,
+                        "status"=> 0,
+                        "orderNature"=> "",
+                        "doctorID"=> 0,
+                        "doctorName"=> "",
+                        "pspRef"=> "",
+                        "clinicName"=> "",
+                        "division"=> "",
+                        "userEntry"=> strval($order->combined_order->user_id),
+                        "comments"=> "",
+                        "pspTerritoryID"=> "",
+                        "requiredBy"=> "2024-10-11T13:09:00",
+                        "programCode"=> "",
+                        "prescription_tag"=> "N",
+                        "delivery_charges"=> 0,
+                        "orderDetails"=> $order_products,
+                    ];
+                    
+                    $jsonData = json_encode($payload, JSON_UNESCAPED_UNICODE);
+                    
+                    $curl = curl_init();
+                    curl_setopt_array($curl, array(
+                        CURLOPT_URL => 'https://mnpapps-dev-pspapi.azurewebsites.net/api/Orders/PushOrder',
+                        CURLOPT_RETURNTRANSFER => true,
+                        CURLOPT_ENCODING => '',
+                        CURLOPT_MAXREDIRS => 10,
+                        CURLOPT_TIMEOUT => 0,
+                        CURLOPT_FOLLOWLOCATION => true,
+                        CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
+                        CURLOPT_CUSTOMREQUEST => 'POST',
+                        CURLOPT_POSTFIELDS => $jsonData,
+                        CURLOPT_HTTPHEADER => array(
+                            'Authorization: Bearer '. $jwtToken,
+                            'Accept: application/json',
+                            'Content-Type: application/json'
+                        ),
+                    ));
+                    $response = curl_exec($curl);
+                    curl_close($curl);
+                    
+                    $apiResponse = json_decode($response, true);
+                    if (isset($apiResponse['responseCode']) && $apiResponse['responseCode'] == 100) {
+                        $mnpId = $apiResponse['responseData'];
+                        $order->combined_order->update([                        
+                            'mnp_id' => $mnpId,
+                        ]);
+                    }
+
+                    $order->combined_order->update([                        
+                        "mnp_payload" => $jsonData,
+                        "mnp_response" => $apiResponse,
+                    ]);
+                }
+                \Log::error('End Posting Order to MNP');
+            }
+        }
+        catch (\Exception $e){
+            \Log::error('Error in post_order_on_mnp: '. $e->getMessage());
+            return $e->getMessage();
+        }
     }
 
 }

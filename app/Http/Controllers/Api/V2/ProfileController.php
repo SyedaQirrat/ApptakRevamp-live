@@ -20,18 +20,18 @@ use Storage;
 
 class ProfileController extends Controller
 {
-    public function counters()
+    public function counters($userid)
     {
         return response()->json([
-            'cart_item_count' => Cart::where('user_id', auth()->user()->id)->count(),
-            'wishlist_item_count' => Wishlist::where('user_id', auth()->user()->id)->count(),
-            'order_count' => Order::where('user_id', auth()->user()->id)->count(),
+            'cart_item_count' => Cart::where('user_id', $userid)->count(),
+            'wishlist_item_count' => Wishlist::where('user_id', $userid)->count(),
+            'order_count' => Order::where('user_id', $userid)->count(),
         ]);
     }
 
     public function update(Request $request)
     {
-        $user = User::find(auth()->user()->id);
+        $user = User::find($request->user_id);
         if(!$user){
             return response()->json([
                 'result' => false,
@@ -82,7 +82,7 @@ class ProfileController extends Controller
 
     public function updateImage(Request $request)
     {
-        $user = User::find(auth()->user()->id);
+        $user = User::find($request->id);
         if(!$user){
             return response()->json([
                 'result' => false,

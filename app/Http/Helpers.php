@@ -33,7 +33,7 @@ use App\Http\Controllers\CommissionController;
 
 //sensSMS function for OTP
 if (!function_exists('sendSMS')) {
-    function sendSMS($to, $from, $text, $template_id, $refId = '')
+    function sendSMS($to, $from, $text, $template_id, $refId)
     {
         return SendSMSUtility::sendSMS($to, $from, $text, $template_id, $refId);
     }
@@ -977,12 +977,14 @@ if (!function_exists('app_timezone')) {
 
 //return file uploaded via uploader
 if (!function_exists('uploaded_asset')) {
-    function uploaded_asset($id)
+    function uploaded_asset($id,$includePlaceholder = true)
     {
-       if (($asset = \App\Models\Upload::find($id)) != null) {
+        if (($asset = \App\Models\Upload::find($id)) != null) {
            return $asset->external_link == null ? my_asset($asset->file_name) : $asset->external_link;
-       }
-        return static_asset('assets/img/placeholder.jpg');
+        }
+        if($includePlaceholder){
+            return static_asset('assets/img/placeholder.jpg');
+        }
     }
 }
 
@@ -1179,7 +1181,7 @@ if (!function_exists('get_images_path')) {
     {
         $paths = [];
         foreach (explode(',', $given_ids) as $id) {
-            $paths[] = uploaded_asset($id);
+            $paths[] = uploaded_asset($id,false);
         }
 
         return $paths;
@@ -1458,8 +1460,8 @@ if(!function_exists('check_starting_character')){
 if(!function_exists('get_token_post_mnp')){
     function get_token_post_mnp() {
         $payload = [
-            "client_id" => "psp_api@mulphico.pk",
-            "client_secret" => "psP@001++",
+            "client_id" => "api_apptak@mulphico.pk",
+            "client_secret" => "123",
             "grant_type" => "client_credentials"
         ];
     
@@ -1482,6 +1484,8 @@ if(!function_exists('get_token_post_mnp')){
         
         $response = curl_exec($curl);
         
+        // \Log::error('JWT Token: '. $response);
+
         if (curl_errno($curl)) {
             echo 'cURL Error: ' . curl_error($curl);
         }
@@ -1496,7 +1500,6 @@ if(!function_exists('get_token_post_mnp')){
     
         return null;
     }
-    
 }
 
 if(!function_exists('get_mnp_post_order_status')){

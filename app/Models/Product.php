@@ -33,6 +33,11 @@ class Product extends Model
     {
         return $this->belongsTo(Brand::class);
     }
+    
+    public function principal()
+    {
+        return $this->belongsTo(Principal::class, 'principle_id', 'id');
+    }
 
     public function specs()
     {
@@ -104,6 +109,12 @@ class Product extends Model
         return $this->belongsToMany(User::class, 'product_vendors', 'product_id', 'vendor_id');
     }
 
-    
+    public function depos(){
+        return $this->hasManyThrough(DepoModel::class, SellCategoryDepo::class, 'sell_category_id', 'sell_category', 'pickuppoint_id', 'pickup_point_id');
+    }    
+
+    public function capping(){
+        return $this->hasOne(CappingProduct::class);
+    }
 
 }

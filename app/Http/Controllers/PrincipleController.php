@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Models\Principal;
 use App\Models\Product;
 use Illuminate\Support\Str;
+use Cache;
 
 class PrincipleController extends Controller
 {
@@ -27,7 +28,7 @@ class PrincipleController extends Controller
         $principles = Principal::orderBy('name', 'asc');
         if ($request->has('search')){
             $sort_search = $request->search;
-            $principles = $principles->where('name', 'like', '%'.$sort_search.'%');
+            $principles = $principles->where('name', 'like', '%'.$sort_search.'%')->where('status','1');
         }
         $principles = $principles->paginate(15);
         return view('backend.product.principles.index', compact('principles', 'sort_search'));
@@ -51,6 +52,7 @@ class PrincipleController extends Controller
     public function store(Request $request)
     {
         $principle = new Principal();
+        $principle->image = $request->image;
         $principle->name = $request->name;
         if ($request->slug != null) {
             $principle->slug = str_replace(' ', '-', $request->slug);
@@ -107,6 +109,7 @@ class PrincipleController extends Controller
         if($request->lang == env("DEFAULT_LANGUAGE")){
             $principle->name = $request->name;
         }
+        $principle->image = $request->image;
         if ($request->slug != null) {
             $principle->slug = strtolower($request->slug);
         }
@@ -137,6 +140,16 @@ class PrincipleController extends Controller
 
         flash(translate('Principle has been deleted successfully'))->success();
         return redirect()->route('principles.index');
+
+    }
+    public function updateFeatured(Request $request)
+    {
+        $principle = Principal::findOrFail($request->id);
+        $principle->featured = $request->status;
+        $principle->save();
+        
+        return 1;
+        Cache::forget('principles.featured');
 
     }
 }

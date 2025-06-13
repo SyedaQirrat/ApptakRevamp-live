@@ -7,11 +7,18 @@ use App\Models\Category;
 class CategoryUtility
 {
     /*when with trashed is true id will get even the deleted items*/
-    public static function get_immediate_children($id, $with_trashed = false, $as_array = false)
+    public static function get_immediate_children($id, $with_trashed = false, $as_array = false, $keys=[])
     {
         $children = $with_trashed ? Category::where('parent_id', $id)->orderBy('order_level', 'desc')->get() : Category::where('parent_id', $id)->orderBy('order_level', 'desc')->get();
+        
+        if (!empty($keys)) {
+            $children = $children->map(function ($child) use ($keys) {
+                return collect($child)->only($keys);
+            });
+        }
+        
         $children = $as_array && !is_null($children) ? $children->toArray() : $children;
-
+        
         return $children;
     }
 

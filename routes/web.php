@@ -98,6 +98,8 @@ Route::get('test' , function (){
     // return $pdf::download('emailpdf.pdf');
 })->name('ipwhitelist');
 
+    Route::get('postordermnp', [\App\Http\Controllers\PushOrderMnpController::class,'postordermnp']);
+
     Route::get('import', [\App\Http\Controllers\ImportController::class,'import']);
     Route::get('product/import', [\App\Http\Controllers\ImportController::class,'product_import']);
     Route::post('import/privinace', [\App\Http\Controllers\ImportController::class,'importProvinces'])->name('import.provinces.store');
@@ -147,7 +149,7 @@ Route::controller(AizUploadController::class)->group(function () {
 // Auth::routes(['verify' => true]);
 Auth::routes(['verify' => false]);
 
-Route::post('/password/email',[\App\Http\Controllers\Auth\ForgotPasswordController::class,'sendResetLinkEmail'])->middleware('throttle:5,1')->name('password.email');
+Route::post('/password/email',[\App\Http\Controllers\Auth\ForgotPasswordController::class,'sendResetLinkEmail'])->middleware('throttle:1,1')->name('password.email');
 // Login
 Route::controller(LoginController::class)->group(function () {
     Route::get('/logout', 'logout');
@@ -159,7 +161,7 @@ Route::controller(LoginController::class)->group(function () {
 });
 
 Route::controller(VerificationController::class)->group(function () {
-    Route::get('/email/resend', 'resend')->middleware('throttle:5,1')->name('verification.resend');
+    Route::get('/email/resend', 'resend')->middleware('throttle:1,1')->name('verification.resend');
     Route::get('/verification-confirmation/{code}', 'verification_confirmation')->name('email.verification.confirmation');
 });
 
@@ -171,7 +173,7 @@ Route::controller(HomeController::class)->group(function () {
     Route::get('/users/password/forget', 'forgetpassword')->name('user.forgetpassword');
     Route::post('/users/login/cart', 'cart_login')->name('cart.login.submit');
     Route::post('/contact-us', 'contactus')->name('contactus');
-
+    Route::get('/faqs', 'open_faqs')->name('faqs'); 
     // Route::get('/new-page', 'new_page')->name('new_page');
     //Home Page
     Route::get('/', 'index')->middleware('visitor')->name('home');
@@ -196,6 +198,7 @@ Route::controller(HomeController::class)->group(function () {
     Route::get('/customer-packages', 'premium_package_index')->name('customer_packages_list_show');
 
     Route::get('/brands', 'all_brands')->middleware('visitor')->name('brands.all');
+    Route::get('/principals', 'all_principals')->name('principals.all');
     Route::get('/categories', 'all_categories')->middleware('visitor')->name('categories.all');
     Route::get('/sellers', 'all_seller')->name('sellers');
     Route::get('/coupons', 'all_coupons')->name('coupons.all');
@@ -240,6 +243,7 @@ Route::controller(SearchController::class)->group(function () {
     Route::get('/category/{category_slug}', 'listingByCategory')->name('products.category');
     Route::get('/parent-category/{category_slug}', 'listingByParentCategory')->name('products.parent.category');
     Route::get('/brand/{brand_slug}', 'listingByBrand')->name('products.brand');
+    Route::get('/principal/{principal_slug}', 'listingByPrincipal')->name('products.principal');
 });
 
 // Cart
@@ -299,9 +303,9 @@ Route::group(['middleware' => ['user', 'unbanned']], function() {
     Route::controller(HomeController::class)->group(function () {
         Route::get('/dashboard', 'dashboard')->name('dashboard');
         Route::get('/profile', 'profile')->name('profile');
-        Route::post('/new-user-verification', 'new_verify')->name('user.new.verify');
-        Route::post('/new-user-email', 'update_email')->name('user.change.email');
-        Route::post('/new-user-phone', 'update_phone')->name('user.change.phone');
+        Route::post('/new-user-verification', 'new_verify')->middleware('throttle:1,1')->name('user.new.verify');
+        Route::post('/new-user-email', 'update_email')->middleware('throttle:1,1')->name('user.change.email');
+        Route::post('/new-user-phone', 'update_phone')->middleware('throttle:1,1')->name('user.change.phone');
         Route::post('/user/update-profile', 'userProfileUpdate')->name('user.profile.update');
     });
 
@@ -319,6 +323,8 @@ Route::group(['middleware' => ['customer','unbanned']], function() {
             Route::any('/delivery_info', 'store_shipping_info')->name('checkout.store_shipping_infostore');
             Route::get('/payment_select', 'store_delivery_info')->name('checkout.store_delivery_info');
             Route::get('/order-confirmed', 'order_confirmed')->name('order_confirmed');
+            Route::get('/qr-scan/{combinedid}', 'qrorderconfirmed')->name('qrorderconfirmed');
+
             Route::post('/payment', 'checkout')->name('payment.checkout');
             Route::post('/get_pick_up_points', 'get_pick_up_points')->name('shipping_info.get_pick_up_points');
             Route::get('/payment-select', 'get_payment_info')->name('checkout.payment_info');

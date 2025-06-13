@@ -12,7 +12,7 @@ use App\Http\Resources\V2\CountriesCollection;
 use Illuminate\Http\Request;
 use App\Models\Cart;
 use App\Models\State;
-
+use App\Models\Area;
 class AddressController extends Controller
 {
     public function addresses()
@@ -214,5 +214,30 @@ class AddressController extends Controller
        }
         $states = $state_query->get();
         return new StatesCollection($states);
+    }
+    
+    public function getAreas(Request $request)
+    {
+        // Fetch areas where status is 1
+        $areas = Area::where('status', 1)->get();
+
+        // Return a structured response
+        return response()->json([
+            'RESULT' => 'Succeed',
+            'STATUS_CODE' => '1',
+            'STATUS_MESSAGE' => 'Execution was successful. You can proceed.',
+            'data' => $areas
+        ]);
+    }
+
+    public function getAreaByCity($city_id)
+    {
+        $area_query = Area::where('status', 1)->where('city_id',$city_id)->get();
+        return response()->json([
+            'RESULT' => 'Succeed',
+            'STATUS_CODE' => '1',
+            'STATUS_MESSAGE' => 'Execution was successful. You can proceed.',
+            'data' => $area_query
+        ]);
     }
 }

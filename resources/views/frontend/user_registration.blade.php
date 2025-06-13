@@ -26,7 +26,7 @@
         <div class="profile">
             <div class="container">
                 <div class="row">
-                    <div class="col-xxl-4 col-xl-5 col-lg-6 col-md-8 mx-auto">
+                    <div class="col-xxl-5 col-xl-6 col-lg-7 col-md-9 mx-auto">
                         <div class="card">
                             <div class="text-center pt-4">
                                 <h1 class="h4 fw-600">
@@ -176,7 +176,7 @@
         var iti = intlTelInput(input, {
             separateDialCode: true,
             utilsScript: "{{ static_asset('assets/js/intlTelutils.js') }}?1590403638580",
-            onlyCountries: @php echo json_encode(\App\Models\Country::where('status', 1)->pluck('code')->toArray()) @endphp,
+            onlyCountries: ['pk'],
             customPlaceholder: function(selectedCountryPlaceholder, selectedCountryData) {
                 if(selectedCountryData.iso2 == 'bd'){
                     return "01xxxxxxxxx";

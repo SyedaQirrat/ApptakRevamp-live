@@ -10,6 +10,11 @@
         $meta_title = \App\Models\Brand::find($brand_id)->meta_title;
         $meta_description = \App\Models\Brand::find($brand_id)->meta_description;
     @endphp
+@elseif (isset($brand_id) && $principal)
+    @php
+        $meta_title = \App\Models\Principal::find($brand_id)->name;
+        $meta_description = get_setting('meta_description');
+    @endphp
 @else
     @php
         if($query == null && $query == ''){
@@ -137,7 +142,7 @@
                                             <div
                                                 id="input-slider-range"
                                                 data-range-value-min="@if(\App\Models\Product::count() < 1) 0 @else {{ \App\Models\Product::min('unit_price') }} @endif"
-                                                data-range-value-max="@if(\App\Models\Product::count() < 1) 0 @else 20000
+                                                data-range-value-max="@if(\App\Models\Product::count() < 1) 0 @else {{ \App\Models\Product::max('unit_price') }}
                                                 @endif"
                                             ></div>
 
@@ -250,6 +255,15 @@
                                         <a class="text-reset" href="{{ route('products.category', \App\Models\Category::find($category_id)->slug) }}">"{{ \App\Models\Category::find($category_id)->getTranslation('name') }}"</a>
                                     </li>
                                 @endif
+                            @elseif($principal)
+                                <li class="breadcrumb-item opacity-50">
+                                    <a class="text-reset" href="#">{{ translate('All Principals')}}</a>
+                                </li>
+                                @if(isset($brand_id))
+                                    <li class="text-dark fw-600 breadcrumb-item">
+                                        <a class="text-reset" href="{{url('parent-category/')}}/{{\App\Models\Principal::find($brand_id)->name}}">{{ \App\Models\Principal::find($brand_id)->name }}</a>
+                                    </li>
+                                @endif
                             @else
                                 <li class="breadcrumb-item opacity-50">
                                     <a class="text-reset" href="#">{{ translate('All Divisions')}}</a>
@@ -262,7 +276,7 @@
                             @endif
                         </ul>
                           @if(isset($main_image) && $main_image != null)
-                          <div class="container" style="padding: 0px !important">
+                          <!-- <div class="container" style="padding: 0px !important">
                              <div class="row gutters-10">
                                  <div class="col-xl col-md-12">
                                     <div class="mb-3 mb-lg-0">
@@ -273,7 +287,7 @@
                                  </div>
                             </div>
                          </div>
-                         <br>
+                         <br> -->
                           @endif
                         <div class="text-left">
                             <div class="row gutters-5 flex-wrap align-items-center">

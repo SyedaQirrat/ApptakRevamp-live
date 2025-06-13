@@ -25,8 +25,9 @@ class AuthController extends Controller
     {
         if (User::where('email', $request->email_or_phone)->orWhere('phone', $request->email_or_phone)->first() != null) {
             return response()->json([
-                'result' => false,
-                'message' => translate('User already exists.'),
+                'RESULT' => 'Failure',
+                'STATUS_CODE' => '0',
+                'STATUS_MESSAGE' => translate('User already exists'),
                 'user_id' => 0
             ], 201);
         }
@@ -55,15 +56,18 @@ class AuthController extends Controller
         }
 
         if ($user->email_verified_at == null) {
-            if ($request->register_by == 'email') {
-                try {
-                    $user->notify(new AppEmailVerificationNotification());
-                } catch (\Exception $e) {
-                }
-            } else {
-                $otpController = new OTPVerificationController();
-                $otpController->send_code($user);
-            }
+            $otpController = new OTPVerificationController();
+            $otpController->send_code($user);
+            
+            // if ($request->register_by == 'email') {
+            //     try {
+            //         $user->notify(new AppEmailVerificationNotification());
+            //     } catch (\Exception $e) {
+            //     }
+            // } else {
+            //     $otpController = new OTPVerificationController();
+            //     $otpController->send_code($user);
+            // }
         }
 
         $user->save();
@@ -72,8 +76,9 @@ class AuthController extends Controller
         $user->createToken('tokens')->plainTextToken;
 
         return response()->json([
-            'result' => true,
-            'message' => translate('Registration Successful. Please verify and log in to your account.'),
+            'RESULT' => 'Succeed',
+            'STATUS_CODE' => '1',
+            'STATUS_MESSAGE' => translate('Registration Successful. Please verify and log in to your account.'),
             'user_id' => $user->id
         ], 201);
     }
@@ -101,19 +106,29 @@ class AuthController extends Controller
     public function confirmCode(Request $request)
     {
         $user = User::where('id', $request->user_id)->first();
-
-        if ($user->verification_code == $request->verification_code) {
-            $user->email_verified_at = date('Y-m-d H:i:s');
-            $user->verification_code = null;
-            $user->save();
+        if($user != null){
+            if ($user->verification_code == $request->verification_code) {
+                $user->email_verified_at = date('Y-m-d H:i:s');
+                $user->verification_code = null;
+                $user->save();
+                return response()->json([
+                    'RESULT' => 'Succeed',
+                    'STATUS_CODE' => '1',
+                    'STATUS_MESSAGE' => translate('Your account is now verified.Please login'),
+                ], 200);
+            } else {
+                return response()->json([
+                    'RESULT' => 'Failure',
+                    'STATUS_CODE' => '0',
+                    'STATUS_MESSAGE' => translate('Code does not match, you can request for resending the code'),
+                ], 200);
+            }
+        }
+        else{
             return response()->json([
-                'result' => true,
-                'message' => translate('Your account is now verified.Please login'),
-            ], 200);
-        } else {
-            return response()->json([
-                'result' => false,
-                'message' => translate('Code does not match, you can request for resending the code'),
+                'RESULT' => 'Failure',
+                'STATUS_CODE' => '0',
+                'STATUS_MESSAGE' => translate('User not found'),
             ], 200);
         }
     }
@@ -147,31 +162,51 @@ class AuthController extends Controller
         }
 
         // if (!$delivery_boy_condition) {
-        if (!$delivery_boy_condition && !$seller_condition) {
-            if (\App\Utility\PayhereUtility::create_wallet_reference($request->identity_matrix) == false) {
-                return response()->json(['result' => false, 'message' => 'Identity matrix error', 'user' => null], 401);
-            }
-        }
+        // if (!$delivery_boy_condition && !$seller_condition) {
+        //     if (\App\Utility\PayhereUtility::create_wallet_reference($request->identity_matrix) == false) {
+        //         return response()->json(['result' => false, 'message' => 'Identity matrix error', 'user' => null], 401);
+        //     }
+        // }
 
         if ($user != null) {
             if(!$user->banned){
                 if (Hash::check($request->password, $user->password)) {
 
                     if ($user->email_verified_at == null) {
-                        return response()->json(['result' => false, 'message' => translate('Please verify your account'), 'user' => null], 401);
+                        return response()->json([
+                            'RESULT' => 'Failure',
+                            'STATUS_CODE' => '0',
+                            'STATUS_MESSAGE' => translate('Please verify your account'),
+                            'user' => null
+                        ], 401);
                     }
                     return $this->loginSuccess($user);
                 }
                 else {
-                    return response()->json(['result' => false, 'message' => translate('Unauthorized'), 'user' => null], 401);
+                    return response()->json([
+                        'RESULT' => 'Failure',
+                        'STATUS_CODE' => '0',
+                        'STATUS_MESSAGE' => translate('Unauthorized'),
+                        'user' => null
+                    ], 401);
                 }
             }
             else{
-                return response()->json(['result' => false, 'message' => translate('User is banned'), 'user' => null], 401);
+                return response()->json([
+                    'RESULT' => 'Failure',
+                    'STATUS_CODE' => '0',
+                    'STATUS_MESSAGE' => translate('User banned'),
+                    'user' => null
+                ], 401);
             }
         }
         else {
-            return response()->json(['result' => false, 'message' => translate('User not found'), 'user' => null], 401);
+            return response()->json([
+                'RESULT' => 'Failure',
+                'STATUS_CODE' => '0',
+                'STATUS_MESSAGE' => translate('User not found'),
+                'user' => null
+            ], 401);
         }
 
     }

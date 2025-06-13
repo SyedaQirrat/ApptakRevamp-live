@@ -773,6 +773,10 @@ fixed-bottom 1030*/
     background-color: #ffb72c;
     background-image: linear-gradient(315deg, #ffb72c 0%, #f57f59 74%);
 }
+.bg-grad-5 {
+    background-color: #a8e902;
+    background-image: linear-gradient(315deg, #a8e902 0%, #749e0c 74%);
+}
 
 [class*="border"],
 hr {
@@ -8663,7 +8667,7 @@ div.footable-loader > span.fooicon:after {
 }
 .aiz-carousel.dots-inside-bottom .slick-dots {
     position: absolute;
-    bottom: 10px;
+    bottom: 30px;
     left: 50%;
     transform: translateX(-50%);
     -webkit-transform: translateX(-50%);

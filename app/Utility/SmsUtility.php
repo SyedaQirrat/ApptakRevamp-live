@@ -6,7 +6,7 @@ use App\Models\User;
 
 class SmsUtility
 {
-    public static function phone_number_verification($user = '')
+    public static function phone_number_verification($user = null)
     {
         $sms_template   = SmsTemplate::where('identifier','phone_number_verification')->first();
         $encoded_message = urlencode($user->name);
@@ -23,27 +23,40 @@ class SmsUtility
         catch (\Exception $e) {}
     }
 
-    public static function password_reset($user = '')
+    public static function password_reset($user = null)
     {
         $sms_template   = SmsTemplate::where('identifier','password_reset')->first();
         $sms_body       = $sms_template->sms_body;
         $sms_body       = str_replace('[[code]]', $user->verification_code, $sms_body);
-        $template_id    = $sms_template->template_id;
+        $template_id    = 1;
         try {
-            sendSMS($user->phone, env('APP_NAME'), $sms_body, $template_id);
+            $result = sendSMS($user->phone, env('APP_NAME'), $sms_body, $template_id, $user->verification_code);
+        } catch (\Exception $e) {
+            echo $e->getMessage();
+        }
+    }
+    
+    public static function update_phone($user = null, $new_phone)
+    {
+        $sms_template   = SmsTemplate::where('identifier','password_reset')->first();
+        $sms_body       = $sms_template->sms_body;
+        $sms_body       = str_replace('[[code]]', $user->verification_code, $sms_body);
+        $template_id    = 1;
+        try {
+            $result = sendSMS($new_phone, env('APP_NAME'), $sms_body, $template_id, $user->verification_code);
         } catch (\Exception $e) {
             echo $e->getMessage();
         }
     }
 
-    public static function order_placement($phone='', $order='')
+    public static function order_placement($phone='', $order=null)
     {
         $sms_template   = SmsTemplate::where('identifier','order_placement')->first();
         $sms_body       = $sms_template->sms_body;
         $sms_body       = str_replace('[[order_code]]', $order->code, $sms_body);
         $template_id    = $sms_template->template_id;
         try {
-            sendSMS($phone, env('APP_NAME'), $sms_body, $template_id);
+            sendSMS($phone, env('APP_NAME'), $sms_body, $template_id, '');
         } catch (\Exception $e) {
 
         }

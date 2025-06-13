@@ -20,20 +20,17 @@
                             <div class="form-group">
 
                                 @if (addon_is_activated('otp_system'))
-                                    <div class="form-group phone-form-group mb-1 d-none">
+                                    <div class="form-group phone-form-group mb-1 {{request()->query('email') != null ? 'd-none' : ''}}">
                                         <label><b>Phone:</b></label>
-                                        <input type="tel" id="phone-code"
-                                            class="form-control{{ $errors->has('phone') ? ' is-invalid' : '' }}"
-                                            value="{{ old('phone') }}" placeholder="" name="phone" autocomplete="off">
+                                        <input type="tel" id="phone-code" class="form-control{{ $errors->has('phone') ? ' is-invalid' : '' }}" value="{{ request()->query('phone') }}" placeholder="" name="phone" autocomplete="off">
                                     </div>
+                                    <input type="hidden" name="country_code" value="{{request()->query('country_code')}}">
 
-                                    <input type="hidden" name="country_code" value="">
-
-                                    <div class="form-group email-form-group mb-1">
+                                    <div class="form-group email-form-group mb-1 {{request()->query('email') == null ? 'd-none' : ''}}">
                                         <label><b>Email:</b></label>
                                         <input type="email"
                                             class="form-control {{ $errors->has('email') ? ' is-invalid' : '' }}"
-                                            value="{{ request()->query('email') }}"   placeholder="{{ translate('Email') }}"
+                                            value="{{ request()->query('email') }}" placeholder="{{ translate('Email') }}"
                                             name="email" id="email" autocomplete="off">
                                         @if ($errors->has('email'))
                                             <span class="invalid-feedback" role="alert">
@@ -43,8 +40,7 @@
                                     </div>
 
                                     <div class="form-group text-right">
-                                        <button class="btn btn-link p-0 opacity-50 text-reset" type="button"
-                                            onclick="toggleEmailPhone(this)">{{ translate('Use Phone Instead') }}</button>
+                                        <button class="btn btn-link p-0 opacity-50 text-reset" type="button" onclick="toggleEmailPhone(this)">{{ request()->query('email') != null ? translate('Use Phone Instead') : translate('Use Email Instead')}}</button>
                                     </div>
                                 @else
                                     <div class="form-group">
@@ -90,8 +86,12 @@
 
 @section('script')
     <script type="text/javascript">
-        var isPhoneShown = false,
-            countryData = window.intlTelInputGlobals.getCountryData(),
+        @if(request()->query('email') == null)
+            var isPhoneShown = true;
+        @else
+            var isPhoneShown = false;
+        @endif
+            var countryData = window.intlTelInputGlobals.getCountryData(),
             input = document.querySelector("#phone-code");
 
         for (var i = 0; i < countryData.length; i++) {
@@ -103,14 +103,9 @@
 
         var iti = intlTelInput(input, {
             separateDialCode: true,
+            initialCountry: "pk",
             utilsScript: "{{ static_asset('assets/js/intlTelutils.js') }}?1590403638580",
-            onlyCountries: @php
-                echo json_encode(
-                    \App\Models\Country::where('status', 1)
-                        ->pluck('code')
-                        ->toArray(),
-                );
-            @endphp,
+            onlyCountries: ['pk'],
             customPlaceholder: function(selectedCountryPlaceholder, selectedCountryData) {
                 if (selectedCountryData.iso2 == 'bd') {
                     return "01xxxxxxxxx";
@@ -119,8 +114,7 @@
             }
         });
 
-        var country = iti.getSelectedCountryData();
-        $('input[name=country_code]').val(country.dialCode);
+        $('input[name=country_code]').val("{{request()->query('country_code')}}");
 
         input.addEventListener("countrychange", function(e) {
             // var currentMask = e.currentTarget.placeholder;

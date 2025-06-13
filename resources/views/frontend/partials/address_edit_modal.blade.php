@@ -117,7 +117,7 @@
                 <label>{{ translate('Phone')}}</label>
             </div>
             <div class="col-md-10">
-                <input type="number" id="phnumss" class="form-control mb-3 phnumss" placeholder="{{ translate('3245235235')}}" value="{{ $address_data->phone }}" name="phone" value="" maxlength="15" pattern="^\+923[0-9]{9}$"  required>
+                <input type="number" id="phnumss" class="form-control mb-3 phnumss" placeholder="{{ translate('3245235235')}}" value="{{ $address_data->phone }}" name="phone" value="" maxlength="15" pattern="^3[0-9]{9}$"  required>
                 <p style="font-size:14px"><small>Follow Pattern: +923211234567</small>
             </div>
         </div>

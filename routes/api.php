@@ -20,6 +20,43 @@ Route::group(['prefix' => 'v2/auth', 'middleware' => ['app_language']], function
 });
 
 Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function() {
+    Route::get('customer/address/{id}', 'App\Http\Controllers\Api\V2\NewAddressController@addresses');
+    Route::post('customer/shipping/create', 'App\Http\Controllers\Api\V2\NewAddressController@createShippingAddress');
+    Route::post('customer/shipping/update', 'App\Http\Controllers\Api\V2\NewAddressController@updateShippingAddress');
+    Route::post('customer/shipping/update-location', 'App\Http\Controllers\Api\V2\AddressController@updateShippingAddressLocation');
+    Route::post('customer/shipping/make_default', 'App\Http\Controllers\Api\V2\NewAddressController@makeShippingAddressDefault');
+    Route::get('customer/shipping/delete/{userid}/{address_id}', 'App\Http\Controllers\Api\V2\NewAddressController@deleteShippingAddress');
+   
+    Route::post('carts/add', 'App\Http\Controllers\Api\V2\CartController@add');
+    Route::post('carts', 'App\Http\Controllers\Api\V2\CartController@getList');
+    Route::post('carts/change-quantity', 'App\Http\Controllers\Api\V2\CartController@changeQuantity');
+    Route::get('cartdel/{id}', 'App\Http\Controllers\Api\V2\CartController@delete');
+    Route::get('areas', 'App\Http\Controllers\Api\V2\AddressController@getareas');
+
+    Route::get('areas-by-cities/{city_id}', 'App\Http\Controllers\Api\V2\AddressController@getAreaByCity');
+
+
+
+    Route::get('wishlists/{id}', 'App\Http\Controllers\Api\V2\WishlistController@index');
+    Route::post('wishlists/store', 'App\Http\Controllers\Api\V2\WishlistController@whishliststore');
+    Route::get('wishlists-remove-product', 'App\Http\Controllers\Api\V2\WishlistController@remove');
+    Route::get('wishlists-check-product', 'App\Http\Controllers\Api\V2\WishlistController@isProductInWishlist');
+
+    Route::post('checkout_summary', 'App\Http\Controllers\Api\V2\CheckoutController@summary');
+    Route::post('checkout', 'App\Http\Controllers\Api\V2\CheckoutController@checkout');
+
+    Route::get('checkout_done/{combinedorder}', 'App\Http\Controllers\Api\V2\CheckoutController@checkout_done');
+    Route::get('purchase-history', 'App\Http\Controllers\Api\V2\PurchaseHistoryController@index');
+
+    Route::get('purchase-history-details/{id}/{userid}', 'App\Http\Controllers\Api\V2\PurchaseHistoryController@details');
+    Route::get('purchase-history-items/{id}/{userid}', 'App\Http\Controllers\Api\V2\PurchaseHistoryController@items');
+    Route::get('profile/counters/{userid}', 'App\Http\Controllers\Api\V2\ProfileController@counters');
+
+  
+    Route::post('profile/update', 'App\Http\Controllers\Api\V2\ProfileController@update');
+    Route::post('profile/update-image', 'App\Http\Controllers\Api\V2\ProfileController@updateImage');
+
+    Route::post('profile/image-upload', 'App\Http\Controllers\Api\V2\ProfileController@imageUpload');
 
     Route::prefix('delivery-boy')->group(function () {
         Route::get('dashboard-summary/{id}', 'App\Http\Controllers\Api\V2\DeliveryBoyController@dashboard_summary')->middleware('auth:sanctum');
@@ -50,7 +87,7 @@ Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function() {
         Route::post('chat/insert-message', 'App\Http\Controllers\Api\V2\ChatController@insert_message')->middleware('auth:sanctum');
         Route::get('chat/get-new-messages/{conversation_id}/{last_message_id}', 'App\Http\Controllers\Api\V2\ChatController@get_new_messages')->middleware('auth:sanctum');
         Route::post('chat/create-conversation', 'App\Http\Controllers\Api\V2\ChatController@create_conversation')->middleware('auth:sanctum');
-        Route::get('purchase-history', 'App\Http\Controllers\Api\V2\PurchaseHistoryController@index')->middleware('auth:sanctum');
+        // Route::get('purchase-history', 'App\Http\Controllers\Api\V2\PurchaseHistoryController@index')->middleware('auth:sanctum');
         Route::get('purchase-history-details/{id}', 'App\Http\Controllers\Api\V2\PurchaseHistoryController@details')->middleware('auth:sanctum');
         Route::get('purchase-history-items/{id}', 'App\Http\Controllers\Api\V2\PurchaseHistoryController@items')->middleware('auth:sanctum');
 
@@ -67,10 +104,9 @@ Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function() {
         Route::get('cart-summary', 'App\Http\Controllers\Api\V2\CartController@summary')->middleware('auth:sanctum');
         Route::get('cart-count', 'App\Http\Controllers\Api\V2\CartController@count')->middleware('auth:sanctum');
         Route::post('carts/process', 'App\Http\Controllers\Api\V2\CartController@process')->middleware('auth:sanctum');
-        Route::post('carts/add', 'App\Http\Controllers\Api\V2\CartController@add')->middleware('auth:sanctum');
-        Route::post('carts/change-quantity', 'App\Http\Controllers\Api\V2\CartController@changeQuantity')->middleware('auth:sanctum');
+        // Route::post('carts/add', 'App\Http\Controllers\Api\V2\CartController@add')->middleware('auth:sanctum');
         Route::apiResource('carts', 'App\Http\Controllers\Api\V2\CartController')->only('destroy')->middleware('auth:sanctum');
-        Route::post('carts', 'App\Http\Controllers\Api\V2\CartController@getList')->middleware('auth:sanctum');
+        // Route::post('carts', 'App\Http\Controllers\Api\V2\CartController@getList')->middleware('auth:sanctum');
         Route::get('delivery-info', 'App\Http\Controllers\Api\V2\ShippingController@getDeliveryInfo')->middleware('auth:sanctum');
 
 
@@ -92,10 +128,10 @@ Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function() {
 
         Route::get('shop/user/{id}', 'App\Http\Controllers\Api\V2\ShopController@shopOfUser')->middleware('auth:sanctum');
 
-        Route::get('wishlists-check-product', 'App\Http\Controllers\Api\V2\WishlistController@isProductInWishlist')->middleware('auth:sanctum');
-        Route::get('wishlists-add-product', 'App\Http\Controllers\Api\V2\WishlistController@add')->middleware('auth:sanctum');
-        Route::get('wishlists-remove-product', 'App\Http\Controllers\Api\V2\WishlistController@remove')->middleware('auth:sanctum');
-        Route::get('wishlists', 'App\Http\Controllers\Api\V2\WishlistController@index')->middleware('auth:sanctum');
+        // Route::get('wishlists-check-product', 'App\Http\Controllers\Api\V2\WishlistController@isProductInWishlist')->middleware('auth:sanctum');
+        // Route::get('wishlists-add-product', 'App\Http\Controllers\Api\V2\WishlistController@add')->middleware('auth:sanctum');
+        // Route::get('wishlists-remove-product', 'App\Http\Controllers\Api\V2\WishlistController@remove')->middleware('auth:sanctum');
+        // Route::get('wishlists', 'App\Http\Controllers\Api\V2\WishlistController@index')->middleware('auth:sanctum');
         Route::apiResource('wishlists', 'App\Http\Controllers\Api\V2\WishlistController')->except(['index', 'update', 'show']);
 
         Route::get('user/shipping/address', 'App\Http\Controllers\Api\V2\AddressController@addresses')->middleware('auth:sanctum');
@@ -119,13 +155,9 @@ Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function() {
 
         Route::post('order/store', 'App\Http\Controllers\Api\V2\OrderController@store')->middleware('auth:sanctum');
 
-        Route::get('profile/counters', 'App\Http\Controllers\Api\V2\ProfileController@counters')->middleware('auth:sanctum');
 
-        Route::post('profile/update', 'App\Http\Controllers\Api\V2\ProfileController@update')->middleware('auth:sanctum');
 
         Route::post('profile/update-device-token', 'App\Http\Controllers\Api\V2\ProfileController@update_device_token')->middleware('auth:sanctum');
-        Route::post('profile/update-image', 'App\Http\Controllers\Api\V2\ProfileController@updateImage')->middleware('auth:sanctum');
-        Route::post('profile/image-upload', 'App\Http\Controllers\Api\V2\ProfileController@imageUpload')->middleware('auth:sanctum');
         Route::post('profile/check-phone-and-email', 'App\Http\Controllers\Api\V2\ProfileController@checkIfPhoneAndEmailAvailable')->middleware('auth:sanctum');
 
         Route::post('file/image-upload', 'App\Http\Controllers\Api\V2\FileController@imageUpload')->middleware('auth:sanctum');
@@ -140,7 +172,7 @@ Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function() {
 
     //end user bann
 
-    Route::get('get-search-suggestions', 'App\Http\Controllers\Api\V2\SearchSuggestionController@getList');
+    Route::get('get-search-suggestions', 'App\Http\Controllers\Api\V2\SearchSuggestionController@search');
     Route::get('languages', 'App\Http\Controllers\Api\V2\LanguageController@getList');
 
     Route::get('classified/all', 'App\Http\Controllers\Api\V2\CustomerProductController@all');
@@ -162,6 +194,7 @@ Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function() {
     Route::get('categories/top', 'App\Http\Controllers\Api\V2\CategoryController@top');
     Route::apiResource('categories', 'App\Http\Controllers\Api\V2\CategoryController')->only('index');
     Route::get('sub-categories/{id}', 'App\Http\Controllers\Api\V2\SubCategoryController@index')->name('subCategories.index');
+    Route::get('parent_category', 'App\Http\Controllers\Api\V2\CategoryController@parent_category');
 
     Route::apiResource('colors', 'App\Http\Controllers\Api\V2\ColorController')->only('index');
 
@@ -185,7 +218,7 @@ Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function() {
     Route::get('products/category/{id}', 'App\Http\Controllers\Api\V2\ProductController@category')->name('api.products.category');
     Route::get('products/sub-category/{id}', 'App\Http\Controllers\Api\V2\ProductController@subCategory')->name('products.subCategory');
     Route::get('products/sub-sub-category/{id}', 'App\Http\Controllers\Api\V2\ProductController@subSubCategory')->name('products.subSubCategory');
-    Route::get('products/brand/{id}', 'App\Http\Controllers\Api\V2\ProductController@brand')->name('api.products.brand');
+    Route::get('products/princpal/{id}', 'App\Http\Controllers\Api\V2\ProductController@brand')->name('api.products.princpal');
     Route::get('products/todays-deal', 'App\Http\Controllers\Api\V2\ProductController@todaysDeal');
     Route::get('products/featured', 'App\Http\Controllers\Api\V2\ProductController@featured');
     Route::get('products/best-seller', 'App\Http\Controllers\Api\V2\ProductController@bestSeller');
@@ -295,7 +328,8 @@ Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function() {
 
     Route::post('offline/payment/submit', 'App\Http\Controllers\Api\V2\OfflinePaymentController@submit')->name('api.offline.payment.submit');
 
-
+    Route::get('today-deals', 'App\Http\Controllers\Api\V2\TodayDealController@index');
+    Route::get('today-deal-products/{id}', 'App\Http\Controllers\Api\V2\TodayDealController@products');
     Route::get('flash-deals', 'App\Http\Controllers\Api\V2\FlashDealController@index');
     Route::get('flash-deal-products/{id}', 'App\Http\Controllers\Api\V2\FlashDealController@products');
 

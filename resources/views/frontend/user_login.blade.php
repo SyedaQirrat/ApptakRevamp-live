@@ -2,33 +2,33 @@
 
 @section('content')
 <style>
-.password-container{
-  position: relative;
-}
-.password-container input[type="password"],
-.password-container input[type="text"]{
-  width: 100%;
-  padding: 12px 36px 12px 12px;
-  box-sizing: border-box;
-}
-.fa-eye{
-  position: absolute;
-  top: 50%;
-  right: 4%;
-  font-size:28px;
-  cursor: pointer;
-  color: lightgray;
-}
-.text-black{
-    color: #000;
-}
-.form-control{
-    color: #000;
-}
-.form-control:hover{
-    color: #000;
-}
-    </style>
+    .password-container{
+    position: relative;
+    }
+    .password-container input[type="password"],
+    .password-container input[type="text"]{
+    width: 100%;
+    padding: 12px 36px 12px 12px;
+    box-sizing: border-box;
+    }
+    .fa-eye{
+    position: absolute;
+    top: 50%;
+    right: 4%;
+    font-size:28px;
+    cursor: pointer;
+    color: lightgray;
+    }
+    .text-black{
+        color: #000;
+    }
+    .form-control{
+        color: #000;
+    }
+    .form-control:hover{
+        color: #000;
+    }
+</style>
     <section class="gry-bg py-5">
         <div class="profile">
             <div class="container">
@@ -93,8 +93,7 @@
                                                 </label>
                                             </div>
                                             <div class="col-6 text-right">
-                                            <a href="#" class="text-reset fs-14"
-                                                onclick="return checkEmailAndRedirect()">{{ translate('Forgot password?') }}</a>
+                                            <a href="#" class="text-reset fs-14" onclick="checkEmailAndRedirect()">{{ translate('Forgot password?') }}</a>
                                         </div>
 
 
@@ -183,8 +182,8 @@
 @section('script')
     <script type="text/javascript">
         var isPhoneShown = false,
-            countryData = window.intlTelInputGlobals.getCountryData(),
-            input = document.querySelector("#phone-code");
+        countryData = window.intlTelInputGlobals.getCountryData(),
+        input = document.querySelector("#phone-code");
 
         for (var i = 0; i < countryData.length; i++) {
             var country = countryData[i];
@@ -196,7 +195,7 @@
         var iti = intlTelInput(input, {
             separateDialCode: true,
             utilsScript: "{{ static_asset('assets/js/intlTelutils.js') }}?1590403638580",
-            onlyCountries: @php echo json_encode(\App\Models\Country::where('status', 1)->pluck('code')->toArray()) @endphp,
+            onlyCountries: ['pk'],
             customPlaceholder: function(selectedCountryPlaceholder, selectedCountryData) {
                 if(selectedCountryData.iso2 == 'bd'){
                     return "01xxxxxxxxx";
@@ -248,14 +247,23 @@
             $('#password').val('123456');
         }
         function checkEmailAndRedirect() {
-        var email = document.querySelector('input[name="email"]').value;
-        if (email === '') {
-            AIZ.plugins.notify('danger', '{{ translate('Please enter your email address first.') }}');
-            return false;
+            var email = document.querySelector('input[name="email"]').value;
+            var phone = document.querySelector('input[name="phone"]').value;
+            var country_code = document.querySelector('input[name="country_code"]').value;
+            if (email === '' && !isPhoneShown) {
+                AIZ.plugins.notify('danger', "{{ translate('Please enter your email address first.') }}");
+            }
+            else if (phone === '' && isPhoneShown) {
+                AIZ.plugins.notify('danger', "{{ translate('Please enter your phone number first.') }}");
+            }
+            else{
+                if(email !== ''){
+                    window.location.href = "{{ route('user.forgetpassword') }}" + "?email=" + encodeURIComponent(email);
+                }
+                else if(phone !== '') {
+                    window.location.href = "{{ route('user.forgetpassword') }}" + "?phone=" + encodeURIComponent(phone) + "&country_code=" + encodeURIComponent(country_code);
+                }
+            }
         }
-
-        window.location.href = "{{ route('user.forgetpassword') }}" + "?email=" + encodeURIComponent(email);
-        return false;
-    }
     </script>
 @endsection

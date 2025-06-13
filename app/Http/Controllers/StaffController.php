@@ -50,33 +50,35 @@ class StaffController extends Controller
      */
     public function store(Request $request)
     {
-        return(request()->file('bulk_file'));
-        if($request->hasFile('bulk_file')){
-            $import = new BulkUserImport;
-            Excel::import($import, request()->file('bulk_file'));
-        }
-
-        // if(User::where('email', $request->email)->first() == null){
-        //     $user = new User;
-        //     $user->name     = $request->name;
-        //     $user->email    = $request->email;
-        //     $user->phone    = $request->mobile;
-        //     $user->user_type = "staff";
-        //     $user->password = Hash::make($request->password);
-        //     if($user->save()){
-        //         $staff = new Staff;
-        //         $staff->user_id = $user->id;
-        //         $staff->role_id = $request->role_id;
-        //         $user->assignRole(Role::findOrFail($request->role_id)->name);
-        //         if($staff->save()){
-        //             flash(translate('Staff has been inserted successfully'))->success();
-        //             return redirect()->route('staffs.index');
-        //         }
-        //     }
+        // return(request()->file('bulk_file'));
+        // if($request->hasFile('bulk_file')){
+        //     $import = new BulkUserImport;
+        //     Excel::import($import, request()->file('bulk_file'));
         // }
 
-        // flash(translate('Email already used'))->error();
-        // return back();
+        $user= User::where('email', $request->email)->first();
+        if(User::where('email', $request->email)->first() == null){
+            $user = new User;
+            $user->name     = $request->name;
+            $user->email    = $request->email;
+            $user->phone    = $request->mobile;
+            $user->user_type = "staff";
+            $user->password = Hash::make($request->password);
+            if($user->save()){
+                $staff = new Staff;
+                $staff->user_id = $user->id;
+                $staff->role_id = $request->role_id;
+                $user->assignRole(Role::findOrFail($request->role_id)->name);
+                if($staff->save()){
+                    flash(translate('Staff has been inserted successfully'))->success();
+                    return redirect()->route('staffs.index');
+                }
+                
+            }
+        }
+
+        flash(translate('Email already used'))->error();
+        return back();
     }
 
     /**

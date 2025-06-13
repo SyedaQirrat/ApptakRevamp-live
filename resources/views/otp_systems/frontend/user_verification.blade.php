@@ -11,11 +11,20 @@
                                 {{translate('Verification')}}
                             </h1>
                             <p>Verification code has been sent. Please wait a few minutes.</p>
-                            @if(isset($verify_type) && isset($new_email))
-                                <a href="{{ route('verification.otp.resend',['verify_type'=>$verify_type,'new_email'=>$new_email]) }}" class="btn btn-link">{{translate('Resend Code')}}</a>
-                            @else
-                                <a href="{{ route('verification.otp.resend') }}" class="btn btn-link">{{translate('Resend Code')}}</a>
-                            @endif
+                            @php
+                                $verifyType = $verify_type ?? request()->query('verify_type');
+                                $newEmail = $new_email ?? request()->query('new_email');
+                                $newPhone = $new_phone ?? request()->query('new_phone');
+                            @endphp
+                            {{--
+                                @if($verifyType != null && $newEmail != null)
+                                    <a href="{{ route('verification.otp.resend',['verify_type'=>$verifyType,'new_email'=>$newEmail]) }}" class="btn btn-link">{{translate('Resend Code')}}</a>
+                                @elseif($verifyType != null && $newPhone != null)
+                                    <a href="{{ route('verification.otp.resend',['verify_type'=>$verifyType,'new_phone'=>$newPhone]) }}" class="btn btn-link">{{translate('Resend Code')}}</a>
+                                @else
+                                    <a href="{{ route('verification.otp.resend') }}" class="btn btn-link">{{translate('Resend Code')}}</a>
+                                @endif
+                            --}}
                         </div>
                         <div class="px-5 py-lg-5">
                             <div class="row align-items-center">
@@ -25,9 +34,12 @@
                                         <div class="form-group">
                                             <div class="input-group input-group--style-1">
                                                 <input type="text" class="form-control" name="verification_code">
-                                                @if(isset($verify_type) && isset($new_email))
-                                                    <input type="hidden" name="verify_type" value="{{$verify_type ?? ''}}">
-                                                    <input type="hidden" name="new_email" value="{{$new_email ?? ''}}">
+                                                @if($verifyType != null && $newEmail != null)
+                                                    <input type="hidden" name="verify_type" value="{{$verifyType}}">
+                                                    <input type="hidden" name="new_email" value="{{$newEmail}}">
+                                                @elseif($verifyType != null && $newPhone != null)
+                                                    <input type="hidden" name="verify_type" value="{{$verifyType}}">
+                                                    <input type="hidden" name="new_phone" value="{{$newPhone}}">
                                                 @endif
                                             </div>
                                         </div>

@@ -33,6 +33,7 @@ use App\Http\Controllers\ProductBulkUploadController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProductQueryController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\TodaysDealController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\RoleController;
@@ -92,6 +93,8 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'admin']], function(
     Route::controller(PrincipleController::class)->group(function () {
         Route::get('/principle/edit/{id}', 'edit')->name('principles.edit');
         Route::get('/principle/destroy/{id}', 'destroy')->name('principles.destroy');
+        Route::post('/principle/featured', 'updateFeatured')->name('principles.featured');
+
     });
 
     // Products
@@ -316,6 +319,17 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'admin']], function(
         Route::post('/flash_deals/product_discount_edit', 'product_discount_edit')->name('flash_deals.product_discount_edit');
     });
 
+
+    Route::resource('today_deals', TodaysDealController::class);
+    Route::controller(TodaysDealController::class)->group(function () {
+        Route::get('/today_deals/edit/{id}', 'edit')->name('today_deals.edit');
+        Route::get('/today_deals/destroy/{id}', 'destroy')->name('today_deals.destroy');
+        Route::post('/today_deals/update_status', 'update_status')->name('today_deals.update_status');
+        Route::post('/today_deals/update_featured', 'update_featured')->name('today_deals.update_featured');
+        Route::post('/today_deals/product_discount', 'product_discount')->name('today_deals.product_discount');
+        Route::post('/today_deals/product_discount_edit', 'product_discount_edit')->name('today_deals.product_discount_edit');
+    });
+
     //Subscribers
     Route::controller(SubscriberController::class)->group(function () {
         Route::get('/subscribers', 'index')->name('subscribers.index');
@@ -522,6 +536,33 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'admin']], function(
         Route::get('/vendors/edit/{vendor}', 'editVendor')->name('admin.vendors.edit');
         Route::post('/vendors/update/{vendor}', 'updateVendor')->name('admin.vendors.update');
         Route::get('/vendors/destroy/{vendor}', 'destroyVendor')->name('admin.vendors.destroy');
+    });
+
+
+    Route::get('/test-sms', function(){
+        try{
+            $curl = curl_init();
+            curl_setopt_array($curl, array(
+                CURLOPT_URL => "https://gateway.its.com.pk/api/otp?action=sendmessage&username=MP_APPTAK&password=Pak@654321&originator=88577&otpcode=123456&otptype=1&recipient=+923394003676&param1=Khansa",
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_ENCODING => '',
+                CURLOPT_MAXREDIRS => 10,
+                CURLOPT_TIMEOUT => 0,
+                CURLOPT_FAILONERROR => true,
+                CURLOPT_FOLLOWLOCATION => true,
+                CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
+                CURLOPT_CUSTOMREQUEST => 'GET',
+            ));
+            $response = curl_exec($curl);
+            echo $response;
+            if (curl_errno($curl)) {
+                $error_msg = curl_error($curl);
+            }
+            curl_close($curl);
+        }
+        catch (\Exception $e){
+            return $e->getMessage();
+        }
     });
 
 });

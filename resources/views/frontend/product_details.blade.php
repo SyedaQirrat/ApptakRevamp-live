@@ -667,18 +667,23 @@
                 <div class="col-xl-9 order-0 order-xl-1">
                     <div class="bg-white mb-3 shadow-sm rounded">
                         <div class="nav border-bottom aiz-nav-tabs">
-                            <a href="#tab_default_1" data-toggle="tab"
-                               class="p-3 fs-16 fw-600 text-reset active show">{{ translate('Description') }}</a>
+                            <a href="#tab_default_1" data-toggle="tab" class="p-3 fs-16 fw-600 text-reset active show">{{ translate('Description') }}</a>
+                            
+                            @if ($detailedProduct->specs != null && count(json_decode($detailedProduct->specs)) > 0)
+                                <a href="#tab_default_2" data-toggle="tab" class="p-3 fs-16 fw-600 text-reset">{{ translate('Specifications') }}</a>
+                            @endif
+                            
                             @if ($detailedProduct->video_link != null)
-                                <a href="#tab_default_2" data-toggle="tab"
+                                <a href="#tab_default_3" data-toggle="tab"
                                    class="p-3 fs-16 fw-600 text-reset">{{ translate('Video') }}</a>
                             @endif
+                            
                             @if ($detailedProduct->pdf != null)
-                                <a href="#tab_default_3" data-toggle="tab"
+                                <a href="#tab_default_4" data-toggle="tab"
                                    class="p-3 fs-16 fw-600 text-reset">{{ translate('Downloads') }}</a>
                             @endif
-                            <a href="#tab_default_4" data-toggle="tab"
-                               class="p-3 fs-16 fw-600 text-reset">Reviews</a>
+                            
+                            <a href="#tab_default_5" data-toggle="tab" class="p-3 fs-16 fw-600 text-reset">Reviews</a>
                         </div>
 
                         <div class="tab-content pt-0">
@@ -689,8 +694,27 @@
                                     </div>
                                 </div>
                             </div>
-
+                            
                             <div class="tab-pane fade" id="tab_default_2">
+                                <div class="p-4">
+                                    <div class="mw-100 overflow-auto text-left">
+                                        @if ($detailedProduct->specs != null && count(json_decode($detailedProduct->specs)) > 0)
+                                            @foreach(json_decode($detailedProduct->specs) as $item)
+                                                <div class="row mb-3">
+                                                    <div class="col-4">
+                                                        <span>{{$item->spec}}</span>
+                                                    </div>
+                                                    <div class="col-8">
+                                                        <span class="fw-600 text-dark">{{$item->value}}</span>
+                                                    </div>                                                    
+                                                </div>
+                                            @endforeach
+                                        @endif
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="tab-pane fade" id="tab_default_3">
                                 <div class="p-4">
                                     <div class="embed-responsive embed-responsive-16by9">
                                         @if ($detailedProduct->video_provider == 'youtube' && isset(explode('=', $detailedProduct->video_link)[1]))
@@ -708,13 +732,15 @@
                                     </div>
                                 </div>
                             </div>
-                            <div class="tab-pane fade" id="tab_default_3">
+                            
+                            <div class="tab-pane fade" id="tab_default_4">
                                 <div class="p-4 text-center ">
                                     <a href="{{ uploaded_asset($detailedProduct->pdf) }}"
                                        class="btn btn-primary">{{ translate('Download') }}</a>
                                 </div>
                             </div>
-                            <div class="tab-pane fade" id="tab_default_4">
+                            
+                            <div class="tab-pane fade" id="tab_default_5">
                                 <div class="p-4">
                                     <ul class="list-group list-group-flush">
                                         @foreach ($detailedProduct->reviews as $key => $review)

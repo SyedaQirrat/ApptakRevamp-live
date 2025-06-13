@@ -8,25 +8,24 @@ class BrandCollection extends ResourceCollection
 {
     public function toArray($request)
     {
+        // dd($data);
         return [
+            'RESULT' => "Succeed",
+            "STATUS_CODE" => "1",
+            "STATUS_MESSAGE" =>"Execution was successful.You can proceed",
             'data' => $this->collection->map(function($data) {
                 return [
                     'id' => $data->id,
-                    'name' => $data->getTranslation('name'),
-                    'logo' => uploaded_asset($data->logo),
-                    'links' => [
-                        'products' => route('api.products.brand', $data->id)
-                    ]
+                   'image' => uploaded_asset($data->image),
+                  
+                    'name' => $data->name,
+                    'slug'=>$data->slug,
+                     'links' => [
+                        'products' => route('api.products.princpal', $data->id)
+                     ]
                 ];
             })
         ];
     }
 
-    public function with($request)
-    {
-        return [
-            'success' => true,
-            'status' => 200
-        ];
-    }
 }

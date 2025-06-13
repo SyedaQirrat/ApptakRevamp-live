@@ -21,7 +21,7 @@ Route::controller(OTPVerificationController::class)->group(function () {
     Route::get('/verification', 'verification')->name('verification');
     // Route::post('/verification', 'verify_phone')->name('verification.submit');
     Route::post('/verification', 'verify_account')->name('verification.submit');
-    Route::get('/verification/phone/code/resend/{type?}/{email?}', 'resend_verification_code')->middleware('throttle:5,1')->name('verification.otp.resend');
+    Route::get('/verification/phone/code/resend', 'resend_verification_code')->middleware('throttle:5,1')->name('verification.otp.resend');
     
     //Forgot password phone
     Route::get('/password/phone/reset', 'show_reset_password_form')->name('password.phone.form');

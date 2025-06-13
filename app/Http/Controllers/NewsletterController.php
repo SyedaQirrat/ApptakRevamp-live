@@ -73,7 +73,7 @@ class NewsletterController extends Controller
         $array['content'] = "This is a test email.";
 
         try {
-            Mail::to($request->email)->queue(new EmailManager($array));
+            Mail::to($request->email)->send(new EmailManager($array));
             flash(translate('An email has been sent.'))->success();
             return back();
         } catch (\Exception $e) {

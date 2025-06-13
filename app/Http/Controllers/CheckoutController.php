@@ -8,6 +8,8 @@ use Illuminate\Http\Request;
 use App\Models\Category;
 use App\Models\Cart;
 use App\Models\Order;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Contracts\Encryption\DecryptException;
 use App\Models\Coupon;
 use App\Models\CouponUsage;
 use App\Models\Address;
@@ -17,6 +19,7 @@ use App\Models\Product;
 use App\Models\Conversion;
 use App\Models\Division;
 use App\Models\User;
+use App\Services\OrderService;
 use App\Utility\PayhereUtility;
 use Illuminate\Support\Facades\Validator;
 use App\Utility\NotificationUtility;
@@ -70,8 +73,14 @@ class CheckoutController extends Controller
                 return redirect()->route('home');
             }
         }
-        // Minumum order amount check end
 
+        $orderService = new \App\Services\OrderService;
+        $checkResult = $orderService->checkBrandCappingConstraint($user);
+        if(!$checkResult['status']){            
+            return redirect()->back();
+        }
+
+        // Minumum order amount check end
         (new OrderController)->store($request);
 
         $request->session()->put('payment_type', 'cart_payment');
@@ -287,11 +296,17 @@ class CheckoutController extends Controller
             }
             foreach ($carts as $key => $cartItem) {
                 if($cartItem->product->delivery != null && $cartItem->product->delivery != '1122'){
-                    $cities = explode(',',$cartItem->product->delivery);
                     $shipping_info = Address::where('id', $request->address_id)->first();
-                    if(!in_array($shipping_info->city_id,$cities)){
+                    if($cartItem->product->delivery ==  '1118' && in_array($shipping_info->city_id,['1','1117','1630','1886'])){
                         flash(translate('Your cart contains some items that cannot shipped in your provided city'))->warning();
                         return back();
+                    }
+                    else if($cartItem->product->delivery !=  '1118'){
+                        $cities = explode(',',$cartItem->product->delivery);
+                        if(!in_array($shipping_info->city_id,$cities)){
+                            flash(translate('Your cart contains some items that cannot shipped in your provided city'))->warning();
+                            return back();
+                        }
                     }
                 }
                 $cartItem->address_id = $request->address_id;
@@ -570,7 +585,12 @@ class CheckoutController extends Controller
                 $neworderbj->orderdetail = $order->orderDetails;
             }   
         }
-        NotificationUtility::sendOrderPlacedNotification($combined_order);
+        // try{
+        //     NotificationUtility::sendOrderPlacedNotification($combined_order);
+        // }
+        // catch(\Exception $e){
+        //     \Log::class::error('Error sending notification: '.$e->getMessage());
+        // }
         return view('frontend.order_confirmed', compact('combined_order'));
     }
 
@@ -586,4 +606,33 @@ class CheckoutController extends Controller
         }
         return ($user != null) ? true : false;
     }
+
+
+    public function qrorderconfirmed($combinedid)
+    {
+        try {
+            
+            // Attempt to decrypt the combinedid
+            $decryptedId = Crypt::decrypt($combinedid);
+            $combined_order = CombinedOrder::findOrFail($decryptedId);
+            // Cart::where('user_id', $combined_order->user_id)->delete();
+            foreach($combined_order->orders as $key => $order){
+                if($key == 0){
+                    $neworderbj = clone $order;
+                }else{
+                    $neworderbj = clone $order;
+    
+                    $neworderbj->grand_total += $order->grand_total;
+                    $neworderbj->orderdetail = $order->orderDetails;
+                }   
+            }
+            // NotificationUtility::sendOrderPlacedNotification($combined_order);
+            return view('frontend.qr_ordercombine', compact('combined_order'));
+            // Return the decrypted ID for debugging purposes
+        } catch (DecryptException $e) {
+            // If decryption fails, return an error message
+            return response()->json(['error' => 'Failed to decrypt combinedid', 'exception' => $e->getMessage()], 400);
+        }
+    }
+    
 }
