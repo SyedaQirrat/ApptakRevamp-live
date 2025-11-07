@@ -1009,7 +1009,7 @@ if (!function_exists('my_asset')) {
         if (env('FILESYSTEM_DRIVER') == 's3') {
             return Storage::disk('s3')->url($path);
         } else {
-            return app('url')->asset('public/'.$path, $secure);
+            return app('url')->asset($path, $secure);
         }
     }
 }
@@ -1024,7 +1024,7 @@ if (!function_exists('static_asset')) {
      */
     function static_asset($path, $secure = null)
     {
-        return app('url')->asset('public/'.$path, $secure);
+        return app('url')->asset($path, $secure);
     }
 }
 
@@ -1117,7 +1117,33 @@ if (!function_exists('get_setting')) {
 
 function hex2rgba($color, $opacity = false)
 {
-    return Colorcodeconverter::convertHexToRgba($color, $opacity);
+    // 1. Remove the hash at the start if it exists
+    $color = ltrim($color, '#');
+
+    // 2. Handle 3-digit hex codes (e.g., #FFF)
+    if (strlen($color) == 3) {
+        $color = $color[0] . $color[0] . $color[1] . $color[1] . $color[2] . $color[2];
+    }
+
+    // 3. Make sure it's a valid 6-digit hex
+    if (strlen($color) != 6) {
+        // Return a default color if input is invalid
+        return 'rgba(255, 255, 255, 0.5)'; 
+    }
+
+    // 4. Convert hex to decimal (R, G, B)
+    $r = hexdec(substr($color, 0, 2));
+    $g = hexdec(substr($color, 2, 2));
+    $b = hexdec(substr($color, 4, 2));
+
+    // 5. Handle the opacity
+    $a = '1.0'; // Default to fully opaque
+    if ($opacity !== false) {
+        $a = max(0, min(1, (float)$opacity)); // Ensure opacity is between 0 and 1
+    }
+
+    // 6. Return the RGBA string
+    return "rgba({$r}, {$g}, {$b}, {$a})";
 }
 
 if (!function_exists('isAdmin')) {

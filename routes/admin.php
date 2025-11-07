@@ -193,7 +193,8 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'admin']], function(
     });
 
     Route::resource('profile', ProfileController::class);
-
+    
+    //--Hammad
     // Business Settings
     Route::controller(BusinessSettingsController::class)->group(function () {
         Route::post('/business-settings/update', 'update')->name('business_settings.update');
@@ -281,7 +282,12 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'admin']], function(
             Route::get('/appearance', 'appearance')->name('website.appearance');
             Route::get('/pages', 'pages')->name('website.pages');
         });
-
+        
+        Route::prefix('website-settings/pages')->name('pages.')->group(function()
+        {
+            Route::get('/{slug}/edit',   [PageController::class,'edit'])  ->name('edit');
+            Route::post('/{slug}/update',[PageController::class,'update'])->name('update');
+        });
         // Custom Page
         Route::resource('custom-pages', PageController::class);
         Route::controller(PageController::class)->group(function () {

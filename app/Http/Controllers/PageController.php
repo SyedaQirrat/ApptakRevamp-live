@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+
 use Illuminate\Http\Request;
 use App\Models\Page;
 use App\Models\PageTranslation;
@@ -42,32 +43,44 @@ class PageController extends Controller
      * @param  \Illuminate\Http\Request  $request
      * @return \Illuminate\Http\Response
      */
-    public function store(Request $request)
-    {
-        $page = new Page;
-        $page->title = $request->title;
-        if (Page::where('slug', preg_replace('/[^A-Za-z0-9\-]/', '', str_replace(' ', '-', $request->slug)))->first() == null) {
-            $page->slug             = preg_replace('/[^A-Za-z0-9\-]/', '', str_replace(' ', '-', $request->slug));
-            $page->type             = "custom_page";
-            $page->content          = $request->content;
-            $page->meta_title       = $request->meta_title;
-            $page->meta_description = $request->meta_description;
-            $page->keywords         = $request->keywords;
-            $page->meta_image       = $request->meta_image;
-            $page->save();
+public function store(Request $request)
+{
+    // 1) Single, unified validation (will reject duplicate slugs)
+    $data = $request->validate([
+        'title'               => 'required|string|max:255',
+        'slug'                => 'required|string|max:255|unique:pages,slug',
+        'content'             => 'nullable|string',
+        'meta_title'          => 'nullable|string|max:255',
+        'meta_description'    => 'nullable|string|max:500',
+        'keywords'            => 'nullable|string',
+        'meta_image'          => 'nullable|string',
+        'mobile_slider_name'  => 'nullable|string|max:255',
+        'banner_position'     => 'required|in:top-left,top-right,center,bottom-left,bottom-right',
+    ]);
 
-            $page_translation           = PageTranslation::firstOrNew(['lang' => env('DEFAULT_LANGUAGE'), 'page_id' => $page->id]);
-            $page_translation->title    = $request->title;
-            $page_translation->content  = $request->content;
-            $page_translation->save();
+    // 2) Normalize slug & add type
+    $data['slug'] = preg_replace(
+        '/[^A-Za-z0-9\-]/',
+        '',
+        str_replace(' ', '-', $data['slug'])
+    );
+    $data['type'] = 'custom_page';
 
-            flash(translate('New page has been created successfully'))->success();
-            return redirect()->route('website.pages');
-        }
+    // 3) Create Page
+    $page = Page::create($data);
 
-        flash(translate('Slug has been used already'))->warning();
-        return back();
-    }
+    // 4) Create (or update) translation for default language
+    PageTranslation::updateOrCreate(
+        ['page_id' => $page->id, 'lang' => env('DEFAULT_LANGUAGE')],
+        ['title'   => $data['title'],
+         'content' => $data['content']]
+    );
+
+    // 5) Feedback & redirect
+    flash(translate('New page has been created successfully'))->success();
+    return redirect()->route('website.pages');
+}
+
 
     /**
      * Display the specified resource.
@@ -109,37 +122,50 @@ class PageController extends Controller
      * @param  int  $id
      * @return \Illuminate\Http\Response
      */
-    public function update(Request $request, $id)
-    {
-        $page = Page::findOrFail($id);
-        if (Page::where('id','!=', $id)->where('slug', preg_replace('/[^A-Za-z0-9\-]/', '', str_replace(' ', '-', $request->slug)))->first() == null) {
-            if($page->type == 'custom_page'){
-              $page->slug           = preg_replace('/[^A-Za-z0-9\-]/', '', str_replace(' ', '-', $request->slug));
-            }
-            if($request->lang == env("DEFAULT_LANGUAGE")){
-              $page->title          = $request->title;
-              $page->content        = $request->content;
-            }
-            $page->title          = $request->title;
-            $page->content        = $request->content;
-            $page->meta_title       = $request->meta_title;
-            $page->meta_description = $request->meta_description;
-            $page->keywords         = $request->keywords;
-            $page->meta_image       = $request->meta_image;
-            $page->save();
-            // $page_translation           = PageTranslation::firstOrNew(['lang' => $request->lang, 'page_id' => $page->id]);
-            // $page_translation->title    = $request->title;
-            // $page_translation->content  = $request->content;
-            // $page_translation->save();
+   public function update(Request $request, $id)
+{
+    // 1) Fetch or fail
+    $page = Page::findOrFail($id);
 
-            flash(translate('Page has been updated successfully'))->success();
-            return redirect()->route('website.pages');
-        }
+    // 2) Unified validation
+    $data = $request->validate([
+        'title'               => 'required|string|max:255',
+        'slug'                => 'required|string|max:255|unique:pages,slug,' . $id,
+        'content'             => 'nullable|string',
+        'meta_title'          => 'nullable|string|max:255',
+        'meta_description'    => 'nullable|string|max:500',
+        'keywords'            => 'nullable|string',
+        'meta_image'          => 'nullable|string',
+        'mobile_slider_name'  => 'nullable|string|max:255',
+        'banner_position'     => 'required|in:top-left,top-right,center,bottom-left,bottom-right',
+    ]);
 
-      flash(translate('Slug has been used already'))->warning();
-      return back();
-
+    // 3) Normalize slug if custom
+    if ($page->type === 'custom_page') {
+        $data['slug'] = preg_replace(
+            '/[^A-Za-z0-9\-]/',
+            '',
+            str_replace(' ', '-', $data['slug'])
+        );
+    } else {
+        // ensure we don’t accidentally change slug for system pages
+        unset($data['slug']);
     }
+
+    // 4) Persist main Page
+    $page->update($data);
+
+    // 5) Persist translation (for the current lang or default)
+    PageTranslation::updateOrCreate(
+        ['page_id' => $page->id, 'lang' => $request->lang ?? env('DEFAULT_LANGUAGE')],
+        ['title'   => $data['title'], 'content' => $data['content']]
+    );
+
+    // 6) Flash & redirect
+    flash(translate('Page has been updated successfully'))->success();
+    return redirect()->route('website.pages');
+}
+
 
     /**
      * Remove the specified resource from storage.

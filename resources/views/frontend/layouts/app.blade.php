@@ -55,12 +55,12 @@
     <link href="https://fonts.googleapis.com/css?family=Open+Sans:300,300i,400,400i,600,600i,700,700i,800,800i&display=swap" rel="stylesheet">
 
     <!-- CSS Files -->
-    <link rel="stylesheet" href="{{ asset('public/assets/css/vendors.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/vendors.css') }}">
     @if (\App\Models\Language::where('code', Session::get('locale', Config::get('app.locale')))->first()->rtl == 1)
-    <link rel="stylesheet" href="{{ asset('public/assets/css/bootstrap-rtl.min.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/bootstrap-rtl.min.css') }}">
     @endif
-    <link rel="stylesheet" href="{{ asset('public/assets/css/aiz-core.css') }}">
-    <link rel="stylesheet" href="{{ asset('public/assets/css/custom-style.css?v=1.1') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/aiz-core.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/custom-style.css?v=1.1') }}">
 
     <script>
         var AIZ = AIZ || {};
@@ -314,14 +314,14 @@
 
     <!-- SCRIPTS -->
 
-    {{-- <script src="{{ asset('public/assets/js/jquery.min.js') }}"></script>
-    <script src="{{ asset('public/assets/js/popper.min.js') }}"></script>
-    <script src="{{ asset('public/assets/js/bootstrap.min.js') }}"></script>
-    <script src="{{ asset('public/assets/js/metismenu.min.js') }}"></script>
-    <script src="{{ asset('public/assets/js/slick.min.js') }}"></script>
-    <script src="{{ asset('public/assets/js/lazysizes.min.js') }}"></script> --}}
-    <script src="{{ asset('public/assets/js/vendors.js') }}"></script>
-    <script src="{{ asset('public/assets/js/aiz-core.js') }}"></script>
+    {{-- <script src="{{ asset('assets/js/jquery.min.js') }}"></script>
+    <script src="{{ asset('assets/js/popper.min.js') }}"></script>
+    <script src="{{ asset('assets/js/bootstrap.min.js') }}"></script>
+    <script src="{{ asset('assets/js/metismenu.min.js') }}"></script>
+    <script src="{{ asset('assets/js/slick.min.js') }}"></script>
+    <script src="{{ asset('assets/js/lazysizes.min.js') }}"></script> --}}
+    <script src="{{ asset('assets/js/vendors.js') }}"></script>
+    <script src="{{ asset('assets/js/aiz-core.js') }}"></script>
 
     @if (get_setting('facebook_chat') == 1)
         <script type="text/javascript">

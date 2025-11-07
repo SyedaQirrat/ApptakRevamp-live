@@ -1,104 +1,151 @@
 @extends('backend.layouts.app')
+{{-- @section('css')
+    <link rel="stylesheet" href="//code.jquery.com/ui/1.13.2/themes/base/jquery-ui.css">
+@endsection --}}
 @section('content')
 
 <div class="row">
-	<div class="col-xl-10 mx-auto">
-		<h6 class="fw-600">{{ translate('Home Page Settings') }}</h6>
+    <div class="col-xl-10 mx-auto">
+        <h6 class="fw-600">{{ translate('Home Page Settings') }}</h6>
 
-		{{-- Home Slider --}}
-		<div class="card">
-			<div class="card-header">
-				<h6 class="mb-0">{{ translate('Home Slider') }}</h6>
-			</div>
-			<div class="card-body">
-				<div class="alert alert-info">
-					{{ translate('We have limited banner height to maintain UI. We had to crop from both left & right side in view for different devices to make it responsive. Before designing banner keep these points in mind.') }}
-				</div>
-				<form action="{{ route('business_settings.update') }}" method="POST" enctype="multipart/form-data">
-					@csrf
-					<div class="form-group">
-						<label>{{ translate('Photos & Links') }}</label>
-						<div class="home-slider-target">
-							<input type="hidden" name="types[]" value="home_slider_images">
-							<input type="hidden" name="types[]" value="home_slider_links">
-							@if (get_setting('home_slider_images') != null)
-								@foreach (json_decode(get_setting('home_slider_images'), true) as $key => $value)
-									<div class="row">
-										<div class="col-md-5">
-											<div class="form-group">
-												<div class="input-group" data-toggle="aizuploader" data-type="image">
-					                                <div class="input-group-prepend">
-					                                    <div class="input-group-text bg-soft-secondary font-weight-medium">{{ translate('Browse')}}</div>
-					                                </div>
-					                                <div class="form-control file-amount">{{ translate('Choose File') }}</div>
-													<input type="hidden" name="types[]" value="home_slider_images">
-					                                <input type="hidden" name="home_slider_images[]" class="selected-files" value="{{ json_decode(get_setting('home_slider_images'), true)[$key] }}">
-					                            </div>
-					                            <div class="file-preview box sm">
-					                            </div>
-				                            </div>
-										</div>
-										<div class="col-md">
-											<div class="form-group">
-												<input type="hidden" name="types[]" value="home_slider_links">
-												<input type="text" class="form-control" placeholder="http://" name="home_slider_links[]" value="{{ json_decode(get_setting('home_slider_links'), true)[$key] }}">
-											</div>
-										</div>
-										<div class="col-md-auto">
-											<div class="form-group">
-												<button type="button" class="mt-1 btn btn-icon btn-circle btn-sm btn-soft-danger" data-toggle="remove-parent" data-parent=".row">
-													<i class="las la-times"></i>
-												</button>
-											</div>
-										</div>
-									</div>
-								@endforeach
-							@endif
-						</div>
-						<button
-							type="button"
-							class="btn btn-soft-secondary btn-sm"
-							data-toggle="add-more"
-							data-content='
-							<div class="row">
-								<div class="col-md-5">
-									<div class="form-group">
-										<div class="input-group" data-toggle="aizuploader" data-type="image">
-											<div class="input-group-prepend">
-												<div class="input-group-text bg-soft-secondary font-weight-medium">{{ translate('Browse')}}</div>
-											</div>
-											<div class="form-control file-amount">{{ translate('Choose File') }}</div>
-											<input type="hidden" name="types[]" value="home_slider_images">
-											<input type="hidden" name="home_slider_images[]" class="selected-files">
-										</div>
-										<div class="file-preview box sm">
-										</div>
-									</div>
-								</div>
-								<div class="col-md">
-									<div class="form-group">
-										<input type="hidden" name="types[]" value="home_slider_links">
-										<input type="text" class="form-control" placeholder="http://" name="home_slider_links[]">
-									</div>
-								</div>
-								<div class="col-md-auto">
-									<div class="form-group">
-										<button type="button" class="mt-1 btn btn-icon btn-circle btn-sm btn-soft-danger" data-toggle="remove-parent" data-parent=".row">
-											<i class="las la-times"></i>
-										</button>
-									</div>
-								</div>
-							</div>'
-							data-target=".home-slider-target">
-							{{ translate('Add New') }}
-						</button>
-					</div>
-					<div class="text-right">
-						<button type="submit" class="btn btn-primary">{{ translate('Update') }}</button>
-					</div>
-				</form>
-			</div>
-		</div>
+        {{-- Home Slider --}}
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0">{{ translate('Home Slider') }}</h6>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-info">
+                    {{ translate('We have limited banner height to maintain UI. We had to crop from both left & right side in view for different devices to make it responsive. Before designing banner keep these points in mind.') }}
+                </div>
+
+                <form action="{{ route('business_settings.update') }}" method="POST" enctype="multipart/form-data">
+                    @csrf
+                    <div class="form-group row">
+                        <label class="col-md-3 col-from-label">{{ translate('Slider Image Alignment') }}</label>
+                        <div class="col-md-9">
+                            <input type="hidden" name="types[]" value="home_slider_alignment">
+                            <select name="home_slider_alignment" class="form-control aiz-selectpicker">
+                                <option value="center" {{ get_setting('home_slider_alignment') == 'center' ? 'selected' : '' }}>Center</option>
+                                <option value="top" {{ get_setting('home_slider_alignment') == 'top' ? 'selected' : '' }}>Top</option>
+                                <option value="bottom" {{ get_setting('home_slider_alignment') == 'bottom' ? 'selected' : '' }}>Bottom</option>
+                                <option value="left" {{ get_setting('home_slider_alignment') == 'left' ? 'selected' : '' }}>Left</option>
+                                <option value="right" {{ get_setting('home_slider_alignment') == 'right' ? 'selected' : '' }}>Right</option>
+                            </select>
+                            <small class="text-muted">{{ translate('Controls how images are cropped in the slider frame') }}</small>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>{{ translate('Photos & Links') }}</label>
+                        <div class="home-slider-target">
+                            <input type="hidden" name="types[]" value="home_slider_images">
+                            <input type="hidden" name="types[]" value="home_slider_links">
+
+                            <div class="slider-sortable-list">
+                                @if (get_setting('home_slider_images') != null)
+                                    @foreach (json_decode(get_setting('home_slider_images'), true) as $key => $value)
+<div class="sortable-item card p-3 mb-2" data-id="{{ $key }}">
+    <div class="row align-items-center">
+        <div class="col-auto">
+            <i class="las la-arrows-alt handle cursor-move fs-4"></i>
+        </div>
+        <div class="col-md-5">
+            <div class="form-group">
+                <div class="input-group" data-toggle="aizuploader" data-type="image">
+                    <input type="hidden" name="home_slider_images[]" class="selected-files" value="{{ $value }}">
+                    <div class="input-group-prepend">
+                        <div class="input-group-text bg-soft-secondary">{{ translate('Browse') }}</div>
+                    </div>
+                    <div class="form-control file-amount">{{ translate('Choose File') }}</div>
+                </div>
+                <div class="file-preview box sm"></div>
+            </div>
+        </div>
+        <div class="col-md">
+            <input type="text" class="form-control mb-2" name="home_slider_links[]" placeholder="Enter URL" value="{{ json_decode(get_setting('home_slider_links'), true)[$key] }}">
+            <input type="text" class="form-control" name="home_slider_mobile_slugs[]" placeholder="Enter mobile slug" value="{{ json_decode(get_setting('home_slider_mobile_slugs'), true)[$key] ?? '' }}">
+			<input type="hidden" name="types[]" value="home_slider_mobile_slugs">
+        </div>
+        <div class="col-auto">
+            <button type="button" class="btn btn-sm btn-soft-danger remove-slider">
+                <i class="las la-times"></i>
+            </button>
+        </div>
+    </div>
+</div>
+                                    @endforeach
+                                @endif
+                            </div>
+                        </div>
+
+                        <button type="button"
+                            class="btn btn-soft-secondary btn-sm mt-2"
+                            data-toggle="add-more"
+data-content='
+    <div class="sortable-item card p-3 mb-2">
+        <div class="row align-items-center">
+            <div class="col-auto">
+                <i class="las la-arrows-alt handle cursor-move fs-4"></i>
+            </div>
+            <div class="col-md-5">
+                <div class="form-group">
+                    <div class="input-group" data-toggle="aizuploader" data-type="image">
+                        <input type="hidden" name="home_slider_images[]" class="selected-files">
+                        <div class="input-group-prepend">
+                            <div class="input-group-text bg-soft-secondary">{{ translate('Browse') }}</div>
+                        </div>
+                        <div class="form-control file-amount">{{ translate('Choose File') }}</div>
+                    </div>
+                    <div class="file-preview box sm"></div>
+                </div>
+            </div>
+            <div class="col-md">
+                <input type="text" class="form-control mb-2" name="home_slider_links[]" placeholder="Enter URL">
+                <input type="text" class="form-control" name="home_slider_mobile_slugs[]" placeholder="Enter mobile slug">
+            </div>
+            <div class="col-auto">
+                <button type="button" class="btn btn-sm btn-soft-danger remove-slider">
+                    <i class="las la-times"></i>
+                </button>
+            </div>
+        </div>
+    </div>'
+
+                            data-target=".slider-sortable-list">
+                            {{ translate('Add New') }}
+                        </button>
+                    </div>
+
+                    <div class="text-right">
+                        <button type="submit" class="btn btn-primary">{{ translate('Update') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+		{{-- Mobile Slider Name --}}
+<div class="card">
+    <div class="card-header">
+        <h6 class="mb-0">{{ translate('Mobile Slider Settings') }}</h6>
+    </div>
+    <div class="card-body">
+        <form action="{{ route('business_settings.update') }}" method="POST">
+            @csrf
+            <div class="form-group row">
+                <label class="col-md-3 col-from-label">{{translate('Mobile Slider Name')}}</label>
+                <div class="col-md-9">
+                    <input type="hidden" name="types[]" value="mobile_slider_name">
+                    <input type="text" class="form-control" name="mobile_slider_name" value="{{ get_setting('mobile_slider_name') }}" placeholder="{{ translate('Mobile Slider Name') }}">
+                </div>
+            </div>
+            <div class="text-right">
+                <button type="submit" class="btn btn-primary">{{ translate('Update') }}</button>
+            </div>
+        </form>
+    </div>
+</div>
 
 		{{-- Home Banner 1 --}}
 		<div class="card">
@@ -489,9 +536,62 @@
 @endsection
 
 @section('script')
-    <script type="text/javascript">
-		$(document).ready(function(){
-		    AIZ.plugins.bootstrapSelect('refresh');
-		});
-    </script>
+<script src="https://code.jquery.com/ui/1.13.2/jquery-ui.js"></script>
+<script>
+    $(document).ready(function () {
+        AIZ.plugins.bootstrapSelect('refresh');
+
+        // Initialize sortable list
+        $(".slider-sortable-list").sortable({
+            handle: ".handle",
+            axis: "y",
+            tolerance: "pointer",
+            cursor: "move",
+            placeholder: "sortable-placeholder",
+            start: function (e, ui) {
+                ui.placeholder.height(ui.item.height());
+            },
+            update: function (event, ui) {
+                // Optional: Do something after update
+                console.log("New order:", $(this).sortable("toArray", { attribute: "data-id" }));
+            }
+        }).disableSelection();
+
+        // Remove slider item
+        $(document).on('click', '.remove-slider', function () {
+            $(this).closest('.sortable-item').remove();
+        });
+
+        // Add new slider item
+        $('[data-toggle="add-more"]').click(function () {
+            var content = $(this).data('content');
+            var newItem = $(content).appendTo('.slider-sortable-list');
+            newItem.find('[data-toggle="aizuploader"]').each(function () {
+                $(this).closest('.form-group').find('.file-preview').html('');
+            });
+            AIZ.plugins.foo(); // If you have AIZ plugins that need to be reinitialized
+        });
+    });
+</script>
+
+<style>
+    .sortable-placeholder {
+        background: #f0f0f0;
+        border: 2px dashed #ccc;
+        margin-bottom: 10px;
+        min-height: 60px;
+    }
+
+    .sortable-item {
+        cursor: move;
+        background-color: #fdfdfd;
+        border: 1px solid #ddd;
+        border-radius: 5px;
+    }
+
+    .handle {
+        cursor: move;
+    }
+</style>
 @endsection
+
