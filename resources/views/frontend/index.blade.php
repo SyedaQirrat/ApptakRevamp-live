@@ -57,6 +57,64 @@
 
             
         }
+    /* Slider image */
+    .slider-image {
+        height: auto;
+        max-height: 480px;
+        object-fit: contain !important;
+        transition: transform 0.3s ease;
+        border-radius: 12px;
+        background-color: #fff;
+        padding: 10px;
+    }
+
+    .carousel-box:hover .slider-image {
+        transform: scale(1.01);
+    }
+
+    /* Responsive sizing */
+    @media (max-width: 992px) {
+        .slider-image {
+            max-height: 320px;
+        }
+    }
+
+    @media (max-width: 576px) {
+        .slider-image {
+            max-height: 240px;
+        }
+    }
+
+    /* Transparent arrows */
+    .home-slider-modern .slick-prev,
+    .home-slider-modern .slick-next {
+        width: 40px;
+        height: 40px;
+        background: rgba(0, 0, 0, 0.15);
+        border-radius: 50%;
+        z-index: 2;
+        transition: all 0.3s ease;
+    }
+
+    .home-slider-modern .slick-prev:hover,
+    .home-slider-modern .slick-next:hover {
+        background: rgba(0, 0, 0, 0.4);
+    }
+
+    .home-slider-modern .slick-prev:before,
+    .home-slider-modern .slick-next:before {
+        color: #fff;
+        font-size: 20px;
+        opacity: 1;
+    }
+
+    .home-slider-modern .slick-prev {
+        left: 10px;
+    }
+
+    .home-slider-modern .slick-next {
+        right: 10px;
+    }
        
 </style>
     {{-- Categories , Sliders . Today's deal --}}
@@ -71,24 +129,34 @@
                     $num_todays_deal = count($todays_deal_products);
                 @endphp
                 <div class="@if($num_todays_deal > 0) col-lg-7 @else col-lg-9 @endif">
-                    @if (get_setting('home_slider_images') != null)
-                        <div class="aiz-carousel dots-inside-bottom mobile-img-auto-height" data-arrows="true" data-dots="true" data-autoplay="false">
-                            @php $slider_images = json_decode(get_setting('home_slider_images'), true);  @endphp
-                            @foreach ($slider_images as $key => $value)
-                                <div class="carousel-box">
-                                    <a href="{{ json_decode(get_setting('home_slider_links'), true)[$key] }}">
-                                        <img
-                                            class="d-block mw-100 img-fit rounded shadow-sm overflow-hidden"
-                                            src="{{ uploaded_asset($slider_images[$key]) }}"
-                                            alt="{{ env('APP_NAME')}} promo"
-                                            height="457"
-                                            onerror="this.onerror=null;this.src='{{ static_asset('assets/img/placeholder-rect.jpg') }}';"
-                                        >
-                                    </a>
-                                </div>
-                            @endforeach
-                        </div>
-                    @endif
+                  @if (get_setting('home_slider_images') != null)
+    <div class="aiz-carousel home-slider-modern position-relative"
+         data-arrows="true"
+         data-dots="false"
+         data-autoplay="true"
+         data-autoplay-speed="4000"
+         data-infinite="true"
+         data-fade="true">
+        @php
+            $slider_images = json_decode(get_setting('home_slider_images'), true);
+            $slider_links = json_decode(get_setting('home_slider_links'), true);
+        @endphp
+        @foreach ($slider_images as $key => $value)
+            <div class="carousel-box position-relative">
+                <a href="{{ $slider_links[$key] ?? '#' }}">
+                    <img
+                        src="{{ uploaded_asset($value) }}"
+                        class="slider-image img-fluid w-100"
+                        alt="{{ env('APP_NAME') }} promo"
+                        style="object-position: {{ get_setting('home_slider_alignment', 'center') }};"
+                        onerror="this.onerror=null;this.src='{{ static_asset('assets/img/placeholder-rect.jpg') }}';"
+                    >
+                </a>
+            </div>
+        @endforeach
+    </div>
+@endif
+
                 </div>
                 @if(isset($featured_categories) && $featured_categories != false && count(\App\Models\Category::where('level', 0)->get()) > 0)
                     <div class="d-block d-sm-none" style="width: 100%; background-color: #fff; margin: 20px 10px 0 10px; padding-top: 10px;">

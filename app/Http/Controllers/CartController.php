@@ -325,4 +325,77 @@ class CartController extends Controller
         flash("Prescription Added")->success();
         return redirect(route('cart'));
     }
+public function summary(Request $request)
+{
+    // Fetch cart data based on authentication status
+    if (auth()->user() != null) {
+        $user_id = Auth::user()->id;
+        $carts = Cart::where('user_id', $user_id)->get();
+    } else {
+        $temp_user_id = $request->session()->get('temp_user_id');
+        $carts = ($temp_user_id != null) ? Cart::where('temp_user_id', $temp_user_id)->get() : [];
+    }
+
+    // Check for prescription items
+    $hasPrescribedItem = false;
+    foreach ($carts as $cartItem) {
+        $product = Product::find($cartItem['product_id']);
+        if ($product && $product->prescription) { // Changed from prescription_needed to prescription
+            $hasPrescribedItem = true;
+            break;
+        }
+    }
+
+    // Calculate total
+    $total = 0;
+    foreach ($carts as $cartItem) {
+        $product = Product::find($cartItem['product_id']);
+        $total += cart_product_price($cartItem, $product, false) * $cartItem['quantity'];
+    }
+
+    // Return the partial view for AJAX
+    return view('frontend.partials.view_cart_summary', compact('carts', 'hasPrescribedItem', 'total'))->render();
+}
+    public function removePrescription(Request $request)
+{
+    try {
+        $cartId = $request->input('cart_id');
+        $cart = Cart::find($cartId);
+
+        if (!$cart) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Cart item not found'
+            ], 404);
+        }
+
+        // Remove the prescription file ID
+        $cart->file_id = null;
+        $cart->save();
+
+        // Fetch updated cart data
+        if (auth()->user() != null) {
+            $user_id = Auth::user()->id;
+            $carts = Cart::where('user_id', $user_id)->get();
+        } else {
+            $temp_user_id = $request->session()->get('temp_user_id');
+            $carts = ($temp_user_id != null) ? Cart::where('temp_user_id', $temp_user_id)->get() : [];
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Prescription removed successfully',
+            'cart_view' => view('frontend.partials.cart_details', compact('carts'))->render(),
+            'nav_cart_view' => view('frontend.partials.cart')->render(),
+            'cart_count' => count($carts)
+        ]);
+    } catch (\Exception $e) {
+        \Log::error('Error removing prescription: ' . $e->getMessage());
+        return response()->json([
+            'success' => false,
+            'message' => 'Failed to remove prescription: ' . $e->getMessage()
+        ], 500);
+    }
+}
+
 }

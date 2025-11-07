@@ -26501,3 +26501,19 @@ img.jssocials-share-logo {
         width: 100%;
     }
 }
+
+/* Add to admin panel CSS */
+.slider-sortable-list {
+    min-height: 50px;
+}
+.sortable-item {
+    background: #fff;
+    border: 1px solid #eee;
+    padding: 10px;
+    border-radius: 5px;
+}
+.handle {
+    font-size: 1.2rem;
+    padding-top: 8px;
+    color: #6c757d;
+}

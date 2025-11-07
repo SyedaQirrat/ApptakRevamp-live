@@ -254,6 +254,8 @@ Route::controller(CartController::class)->group(function () {
     Route::post('/cart/removeFromCart', 'removeFromCart')->name('cart.removeFromCart');
     Route::post('/cart/updateQuantity', 'updateQuantity')->name('cart.updateQuantity');
     Route::post('/store/prescription/image' , 'storePrescription')->name('store.prescription');
+    Route::get('/cart/summary', [CartController::class, 'summary'])->name('cart.summary');
+    Route::post('/cart/remove-prescription', [CartController::class, 'removePrescription'])->name('cart.removePrescription');
 });
 
 //Paypal START

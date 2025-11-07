@@ -7294,6 +7294,21 @@ ul.social.colored [class*="linkedin"] {
     top: 20px;
     box-shadow: 2px 1px 6px 2px rgba(0, 0, 0, 0.1), 0 4px 4px 0px rgba(0, 0, 0, 0.06) !important;
 }
+/* Add to admin panel CSS */
+.slider-sortable-list {
+    min-height: 50px;
+}
+.sortable-item {
+    background: #fff;
+    border: 1px solid #eee;
+    padding: 10px;
+    border-radius: 5px;
+}
+.handle {
+    font-size: 1.2rem;
+    padding-top: 8px;
+    color: #6c757d;
+}
 
 .badge-custom .box {    
     height: 26px;
